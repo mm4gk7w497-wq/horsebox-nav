@@ -88,12 +88,16 @@ def main():
     json.dump({'updated': datetime.datetime.utcnow().replace(microsecond=0).isoformat() + 'Z', 'source': 'Fuel Finder (gov.uk), Open Government Licence v3.0',
                'stations': out}, open('fuel.json', 'w'), separators=(',', ':'))
 
-if __name__ == '__main__':
+def run(where='github'):
     ok, err = True, None
     try: main()
     except SystemExit as e: ok, err = False, str(e.code)
     except Exception as e: ok, err = False, f'{type(e).__name__}: {e}'
     sec = os.environ.get('FUEL_FINDER_CLIENT_SECRET') or '\0'
     clean = lambda t: (t or '').replace(sec, '***')
-    json.dump({'at': datetime.datetime.utcnow().isoformat() + 'Z', 'ok': ok, 'error': clean(err)[:800], 'log': [clean(l) for l in LOG]}, open('status.json', 'w'), indent=1)
-    if not ok: print('ERROR', clean(err)); sys.exit(1)
+    json.dump({'at': datetime.datetime.utcnow().isoformat() + 'Z', 'from': where, 'ok': ok, 'error': clean(err)[:800], 'log': [clean(l) for l in LOG]}, open('status.json', 'w'), indent=1)
+    if not ok: print('ERROR', clean(err))
+    return ok
+
+if __name__ == '__main__':
+    sys.exit(0 if run() else 1)
