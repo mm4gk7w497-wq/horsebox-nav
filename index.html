@@ -216,6 +216,7 @@ textarea{background:var(--in);border:1px solid var(--line);border-radius:10px;pa
   <div id="routes" style="margin-top:12px"></div>
   <button class="btn" id="startBtn" style="display:none">Start drive</button>
   <button class="btn sec" id="simBtn" style="display:none;margin-top:10px">Test drive (simulated)</button>
+  <button class="btn sec" id="remBtn" style="display:none;margin-top:10px">Remember this route</button>
   <button class="btn sec" id="favBtn" style="display:none;margin-top:10px">Save destination as a venue</button>
   <button class="btn sec" id="clearBtn" style="display:none;margin-top:10px;color:var(--badt)">Clear route</button>
 </section>
@@ -465,13 +466,13 @@ function truckParams(full,pr){
   if(av.length)q.push('avoid[features]='+av.join(','));
   return q;
 }
-async function getRoutes(from,to,dep,alts,pr){
+async function getRoutes(from,to,dep,alts,pr,via){
   if(!S.apiKey)throw new Error('Add your HERE API key on the Truck tab first.');
   if(!truckReady())throw new Error('Enter your horsebox height, width and length on the Truck tab first, so routes can be checked against them.');
   pr=pr||profileNow();const bad=validateProfile(pr);if(bad)throw new Error(bad);
   const base='https://router.hereapi.com/v8/routes?origin='+from[0]+','+from[1]+'&destination='+to[0]+','+to[1]+'&transportMode=truck&routingMode='+(S.prefs.rmode==='short'?'short':'fast')+'&apiKey='+encodeURIComponent(S.apiKey);
-  const depQ=dep?'&departureTime='+encodeURIComponent(dep):'';
-  const sm=S.prefs.rmode==='smooth';if(sm)alts=3;const altQ=alts?'&alternatives='+(alts===3?3:2):'';
+  const depQ=(dep?'&departureTime='+encodeURIComponent(dep):'')+(via||[]).map(v=>'&via='+v[0].toFixed(5)+','+v[1].toFixed(5)+'!passThrough=true').join('');
+  const sm=S.prefs.rmode==='smooth'&&!via;if(sm)alts=3;if(via)alts=0;const altQ=alts?'&alternatives='+(alts===3?3:2):'';
   const fullSA='&return=polyline,summary,actions,instructions,incidents&spans=names,routeNumbers,speedLimit,incidents,streetAttributes&lang=en-GB&units=imperial'+altQ+'&'+truckParams(true,pr).join('&');
   const full='&return=polyline,summary,actions,instructions,incidents&spans=names,routeNumbers,speedLimit,incidents&lang=en-GB&units=imperial'+altQ+'&'+truckParams(true,pr).join('&');
   const mid='&return=polyline,summary,actions,instructions&spans=names,routeNumbers,speedLimit&lang=en-GB&units=imperial'+altQ+'&'+truckParams(true,pr).join('&');
@@ -481,8 +482,23 @@ async function getRoutes(from,to,dep,alts,pr){
   if(!j.routes||!j.routes.length){const n=(j.notices||[]).map(x=>x.title).join(' ');throw new Error('No lorry route found. '+n);}
   const snap=Object.assign({},pr),key=profileKey(pr);
   const rs=j.routes.map(x=>{const r=parseRoute(x);r.profile=snap;r.profileKey=key;r.calcAt=Date.now();r.critical=r.notices.some(n=>n.severity==='critical');return r;});
+  if(via)rs.forEach(r=>r.usual=true);
   return sm?pickSmooth(rs):rs;
 }
+/* ---------- usual (remembered) routes per venue ---------- */
+function venueOf(to){if(!to)return null;return S.venues.find(v=>v.id===to.venueId)||S.venues.find(v=>v.name===to.name)||null;}
+function viaFrom(r){const km=r.total/1000,n=Math.max(2,Math.min(8,Math.round(km/12))),out=[];
+  for(let k=1;k<=n;k++){const d=r.total*k/(n+1);const m=Math.min(800,r.total*0.15);if(d<m||r.total-d<m)continue;let i=0;while(i<r.cum.length-1&&r.cum[i+1]<d)i++;out.push([+r.coords[i][0].toFixed(5),+r.coords[i][1].toFixed(5)]);}
+  return out;}
+async function usualFor(from,to,dep,best){
+  const v=venueOf(to);if(!v||!v.route||!v.route.via||!v.route.via.length)return null;
+  if(hav(from,v.route.from)>5000)return{why:'you\'re starting from a different place than when you saved it',skip:true};
+  let u;try{u=(await getRoutes(from,[to.lat,to.lng],dep,false,null,v.route.via))[0];}catch(e){return{why:'it couldn\'t be worked out right now'};}
+  let why=null;const slower=best?Math.round((u.dur-best.dur)/60):0;
+  if(u.critical)why='it has a restriction for your lorry';
+  else if((u.incidents||[]).some(x=>x.closed))why='a road on it is closed';
+  else if(best&&u.dur>best.dur*1.2&&slower>5)why='it\'s '+slower+' min slower than the best route';
+  return{r:u,why,slower};}
 /* ---------- safety rules ---------- */
 function validateProfile(pr){
   if(!(pr.h>=1.5&&pr.h<=5))return 'Height must be between 1.5 and 5 m. Check the Truck tab.';
@@ -695,7 +711,7 @@ function renderFavs(){
 }
 function addRecent(t){if(!t||t.venueId||t.name==='Home'||t.name==='My location')return;S.recents=[{name:t.name,lat:t.lat,lng:t.lng}].concat((S.recents||[]).filter(r=>r.name!==t.name)).slice(0,5);save();renderFavs();}
 async function planRoute(){
-  $('planErr').textContent='';$('routes').innerHTML='';$('startBtn').style.display=$('simBtn').style.display=$('favBtn').style.display=$('clearBtn').style.display='none';
+  $('planErr').textContent='';$('routes').innerHTML='';$('startBtn').style.display=$('simBtn').style.display=$('favBtn').style.display=$('clearBtn').style.display=$('remBtn').style.display='none';
   const btn=$('routeBtn');btn.disabled=true;btn.textContent='Finding route…';
   try{
     if(!toSel)throw new Error('Pick a destination from the list.');
@@ -715,7 +731,11 @@ async function planRoute(){
       if(leave<new Date()){late=true;dep=null;}else dep=leave.toISOString();
     }
     const [rs,cs]=await Promise.all([getRoutes(from,[toSel.lat,toSel.lng],dep,true),carSummary(from,[toSel.lat,toSel.lng])]);
-    routes=rs;carSum=cs;selIdx=0;routes.from=from;routes.to=toSel;routes.dep=dep;routes.arriveBy=arriveBy;routes.late=late;routes.comp=compTarget;addRecent(toSel);
+    let all=rs,umsg='';
+    const us=await usualFor(from,toSel,dep,rs.find(r=>!r.critical)||rs[0]);
+    if(us&&!us.skip){if(us.r&&!us.why)all=[us.r].concat(rs);else{if(us.r)all=rs.concat(us.r);umsg='Your usual route isn\'t the best choice today: '+us.why+'. Showing the best lorry route now.';}}
+    else if(us&&us.skip)umsg='You have a usual route for this venue, but '+us.why+', so it isn\'t used.';
+    routes=all;routes.usualMsg=umsg;carSum=cs;selIdx=0;routes.from=from;routes.to=toSel;routes.dep=dep;routes.arriveBy=arriveBy;routes.late=late;routes.comp=compTarget;addRecent(toSel);
     S.last={from:fromSel,to:toSel};save();
     drawRoutes();$('savedNote').style.display='none';
     if(cs&&cs.coords&&(rs[0].dur-cs.d>60||Math.abs(rs[0].len-cs.l)>cs.l*0.03)){const myRoutes=routes;carViolations(cs.coords).then(a=>{if(routes===myRoutes&&a.length){routes.avoids=a;drawRoutes(true);}}).catch(()=>{});}
@@ -752,8 +772,8 @@ function drawRoutes(noFit){
   const base=routes.dep?new Date(routes.dep):new Date();
   const timeLine=r=>{if(routes.arriveBy&&!routes.late){const lv=new Date(routes.arriveBy-r.dur*1000);return '<span style="color:var(--acc);font-weight:700">leave '+fmtClock(lv)+'</span> <span class="mut">· arrive by '+fmtClock(routes.arriveBy)+'</span>';}
     return '<span class="mut">'+(routes.dep?'leave '+fmtClock(base)+' · ':'')+'arrive '+fmtClock(new Date(base.getTime()+r.dur*1000))+'</span>';};
-  let h=(routes.late?'<div class="card small" style="margin-bottom:10px;border-color:#8a3b1e;color:#FFD2BC">To arrive by '+fmtClock(routes.arriveBy)+' you would already need to have left. If you go now, you arrive about '+fmtClock(new Date(Date.now()+routes[0].dur*1000))+'.</div>':'')+routes.map((r,i)=>{const crit=r.notices.some(n=>n.severity==='critical');
-    return'<button class="rt'+(i===selIdx?' sel':'')+'" data-i="'+i+'"><div class="row"><span class="small" style="font-weight:700;letter-spacing:1px;color:'+(crit?'var(--bad)':'var(--acc)')+'">'+(crit?'RESTRICTION · TEST DRIVE ONLY':i===0?(r.smooth?'LORRY ROUTE · SMOOTHEST':S.prefs.rmode==='short'?'LORRY ROUTE · SHORTEST':'LORRY ROUTE · FASTEST'):'LORRY ROUTE · ALTERNATIVE')+'</span><span class="small mut">'+fmtDist(r.len)+'</span></div>'
+  let h=(routes.usualMsg?'<div class="card small" style="margin-bottom:10px;border-color:#C99A3A;color:var(--warn)">'+esc(routes.usualMsg)+'</div>':'')+(routes.late?'<div class="card small" style="margin-bottom:10px;border-color:#8a3b1e;color:#FFD2BC">To arrive by '+fmtClock(routes.arriveBy)+' you would already need to have left. If you go now, you arrive about '+fmtClock(new Date(Date.now()+routes[0].dur*1000))+'.</div>':'')+routes.map((r,i)=>{const crit=r.notices.some(n=>n.severity==='critical');
+    return'<button class="rt'+(i===selIdx?' sel':'')+'" data-i="'+i+'"><div class="row"><span class="small" style="font-weight:700;letter-spacing:1px;color:'+(crit?'var(--bad)':'var(--acc)')+'">'+(crit?'RESTRICTION · TEST DRIVE ONLY':r.usual?'YOUR USUAL ROUTE':i===0?(r.smooth?'LORRY ROUTE · SMOOTHEST':S.prefs.rmode==='short'?'LORRY ROUTE · SHORTEST':'LORRY ROUTE · FASTEST'):'LORRY ROUTE · ALTERNATIVE')+'</span><span class="small mut">'+fmtDist(r.len)+'</span></div>'
     +'<div class="row" style="justify-content:flex-start;gap:8px;align-items:baseline;margin-top:4px"><span class="big">'+fmtDur(r.dur)+'</span>'+timeLine(r)+'</div>'+(r.comfort?'<div class="small" style="color:var(--sub);margin-top:4px">'+(r.smooth&&r.extraMin>0?'<b style="color:var(--ok)">+'+r.extraMin+' min for a smoother ride</b> · ':'')+esc(comfortTxt(r.comfort))+'</div>':'')+'<div class="chips">'+noticeChips(r)+'</div></button>';}).join('');
   if(carSum){const d=Math.round((s.dur-carSum.d)/60);h+='<div class="card small" style="margin-bottom:10px"><div class="row"><b style="color:var(--sub)">Car route · '+fmtDur(carSum.d)+'</b><span style="color:#FF8F66;font-weight:700;font-size:12px">'+(routes.avoids&&routes.avoids.length?'NOT SAFE FOR YOUR LORRY':'NOT CHECKED FOR LORRIES')+'</span></div><div class="mut" style="margin-top:4px">'+(routes.avoids&&routes.avoids.length?'It has: '+esc(routes.avoids.join(' · '))+'. ':'')+(d>1?'The lorry route is '+d+' min longer to keep clear of restrictions on the car route.':'The lorry route takes about the same time as the car route.')+'</div></div>';}
   const inc=(s.incidents||[]).slice().sort((a,b)=>(a.at??1e9)-(b.at??1e9));
@@ -762,6 +782,8 @@ function drawRoutes(noFit){
   $('routes').innerHTML=h;
   $('routes').querySelectorAll('.rt').forEach(b=>b.onclick=()=>{selIdx=+b.dataset.i;drawRoutes();});
   $('startBtn').style.display=$('simBtn').style.display=$('clearBtn').style.display='flex';
+  {const rb=$('remBtn'),v=venueOf(routes.to);rb.style.display=(routes.to.name==='Home'||s.critical)?'none':'flex';
+    rb.textContent=s.usual?'Forget my usual route':v&&v.route?'Use this as my usual route instead':'Remember this route for '+routes.to.name;}
   $('favBtn').style.display=(routes.to.venueId||S.venues.some(v=>v.name===routes.to.name)||routes.to.name==='Home')?'none':'flex';
 }
 
@@ -986,7 +1008,7 @@ function invalidateRoute(){
   if(!routes.length||N)return;
   routes=[];selIdx=0;carSum=null;delete S.plan;save();
   if(pmap){pLayers.forEach(l=>pmap.removeLayer(l));}pLayers=[];
-  $('routes').innerHTML='';['startBtn','simBtn','favBtn','clearBtn'].forEach(id=>$(id).style.display='none');
+  $('routes').innerHTML='';['startBtn','simBtn','favBtn','clearBtn','remBtn'].forEach(id=>$(id).style.display='none');
   $('v-plan').classList.remove('hasRoute');document.documentElement.classList.remove('hasroute');renderSum();updateReady();$('savedNote').style.display='none';
   $('planErr').textContent='Trip changed. Tap Find lorry route to plan it again.';
 }
@@ -995,7 +1017,7 @@ function clearPlan(){
   if(pmap){pLayers.forEach(l=>pmap.removeLayer(l));}pLayers=[];
   if(dmap&&dRoute){dmap.removeLayer(dRoute);dRoute=null;}
   $('routes').innerHTML='';$('planErr').textContent='';$('toIn').value='';$('fromIn').value='';$('depIn').value='';$('toSug').innerHTML='';$('fromSug').innerHTML='';
-  ['startBtn','simBtn','favBtn','clearBtn'].forEach(id=>$(id).style.display='none');
+  ['startBtn','simBtn','favBtn','clearBtn','remBtn'].forEach(id=>$(id).style.display='none');
   delete S.plan;resetTrip();save();$('savedNote').style.display='none';updateTimeLbl();updateReady();truckLine();if(typeof renderTrip==='function')renderTrip();$('v-plan').classList.remove('hasRoute');document.documentElement.classList.remove('hasroute');renderSum();
 }
 
@@ -1114,11 +1136,12 @@ $('calcBtn').onclick=async()=>{
     const classAt=classDate(c),arriveBy=new Date(classAt-c.onSite*60e3);
     const from=S.home?[S.home.lat,S.home.lng]:await locate();
     const d=venueDest(formVenue),guess=new Date(arriveBy-2*3600e3);
-    let out=(await getRoutes(from,[d.lat,d.lng],guess>new Date()?guess.toISOString():null,false))[0];
+    let out=(await getRoutes(from,[d.lat,d.lng],guess>new Date()?guess.toISOString():null,false))[0],via=null;
+    {const us=await usualFor(from,Object.assign({},d,{venueId:formVenue.id,name:formVenue.name}),guess>new Date()?guess.toISOString():null,out);if(us&&us.r&&!us.why){out=us.r;via=venueOf({venueId:formVenue.id}).route.via;}}
     const pick=r=>{let m=Math.round(r.dur/60),u=false;if(formVenue.lastDriveMin&&formVenue.lastDriveMin>m){m=formVenue.lastDriveMin;u=true;}return[m,u];};
     let [driveMin,usedLast]=pick(out),leave=new Date(arriveBy-(driveMin+c.buf)*60e3);
     // second pass with traffic expected at the real leave time
-    if(leave>new Date()){try{out=(await getRoutes(from,[d.lat,d.lng],leave.toISOString(),false))[0];[driveMin,usedLast]=pick(out);leave=new Date(arriveBy-(driveMin+c.buf)*60e3);}catch(e){}}
+    if(leave>new Date()){try{out=(await getRoutes(from,[d.lat,d.lng],leave.toISOString(),false,null,via))[0];[driveMin,usedLast]=pick(out);leave=new Date(arriveBy-(driveMin+c.buf)*60e3);}catch(e){}}
     if(out.critical)throw new Error('The route there has a restriction for your lorry, so this leave time can\'t be used. Check the venue\'s lorry directions or plan the trip on the Plan tab.');
     const bv=$('cBack').value;let backAt=null;if(bv){backAt=new Date(c.date+'T'+bv);if(backAt<new Date())backAt=null;}c.backTime=bv||null;
     let back=null;try{back=(await getRoutes([d.lat,d.lng],from,backAt?backAt.toISOString():null,false))[0];}catch(e){}
@@ -1266,10 +1289,10 @@ function renderSum(){
   const status=r.critical?'<span style="color:var(--bad);font-weight:700">Restriction for your lorry · test drive only</span>'
     :'<span style="color:var(--ok);font-weight:700">✓ Lorry route</span>'+(routes.avoids&&routes.avoids.length?' <span class="small" style="color:var(--sub)">· Avoids: '+esc(routes.avoids.join(' · '))+'</span>':' <span class="small mut">· checked for your lorry</span>');
   b.innerHTML='<div class="row" style="justify-content:flex-start;gap:14px;flex-wrap:wrap"><span><b style="font-size:19px;color:var(--ok)">'+fmtDur(r.dur)+'</b> <span style="color:var(--sub)">'+fmtDist(r.len)+'</span></span><span style="flex:1;min-width:180px">'+status+'</span></div>'
-    +'<div class="sb-acts"><button id="sbDet">Turns</button><button id="sbHz">Hazards ('+hz.length+')</button><button id="sbSave">Save</button><button class="go" id="sbGo"'+(why?' style="opacity:.55"':'')+'>'+(why?(r.critical?'Can\'t drive':'Plan again'):'Start drive')+'</button></div>';
+    +'<div class="sb-acts"><button id="sbDet">Turns</button><button id="sbHz">Hazards ('+hz.length+')</button><button id="sbSave">'+(r.usual?'Forget route':'Save route')+'</button><button class="go" id="sbGo"'+(why?' style="opacity:.55"':'')+'>'+(why?(r.critical?'Can\'t drive':'Plan again'):'Start drive')+'</button></div>';
   $('sbDet').onclick=()=>openList('Route details',r.actions.map((a,i)=>{const nx=r.actions[i+1];return '<div class="row" style="border-bottom:1px solid var(--line2);padding:10px 0;align-items:flex-start;gap:12px"><span>'+esc(shortIns(a))+'</span><span class="small mut" style="white-space:nowrap">'+(nx?fmtDist((nx.at-a.at)*r.scale):'')+'</span></div>';}).join(''));
   $('sbHz').onclick=()=>openList('Hazards on this route',hz.length?hz.map(h=>'<div style="border-bottom:1px solid var(--line2);padding:10px 0"><b style="color:'+(h.bad?'var(--bad)':'var(--warn)')+'">'+esc(h.t)+'</b><div class="small mut" style="margin-top:2px;line-height:1.4">'+esc(h.d)+'</div></div>').join('')+(routes.avoids&&routes.avoids.length?'<div class="small mut" style="margin-top:10px">The car route has: '+esc(routes.avoids.join(' · '))+'. This lorry route goes another way.</div>':''):'<div class="mut">Nothing reported on this route right now. Always follow road signs.</div>');
-  $('sbSave').onclick=()=>{if(routes.to&&(routes.to.venueId||S.venues.some(v=>v.name===routes.to.name))){toast('Already saved as a venue',2000);return;}$('favBtn').onclick();};
+  $('sbSave').onclick=()=>$('remBtn').onclick();
   $('sbGo').onclick=()=>startDrive(false);
 }
 function openList(title,html){$('lstTitle').textContent=title;$('lstBody').innerHTML=html;$('listSheet').style.display='flex';}
@@ -1323,6 +1346,12 @@ bindSuggest($('toIn'),$('toSug'),v=>{toSel=v;compTarget=null;invalidateRoute();}
 $('routeBtn').onclick=planRoute;
 $('startBtn').onclick=()=>startDrive(false);
 $('simBtn').onclick=()=>startDrive(true);
+$('remBtn').onclick=()=>{const s=routes[selIdx];if(!s||!routes.to)return;let v=venueOf(routes.to);
+  if(s.usual){if(v){delete v.route;save();}toast('Usual route forgotten. Next time you get the best route of the moment.',3000);s.usual=false;drawRoutes(true);return;}
+  if(!v){$('favBtn').onclick();v=venueOf(routes.to)||S.venues[S.venues.length-1];}
+  const via=viaFrom(s);if(!via.length){toast('This route is too short to remember.');return;}
+  v.route={via,from:routes.from,savedAt:Date.now()};routes.forEach(r=>r.usual=false);s.usual=true;save();drawRoutes(true);
+  toast('Saved as your usual route to '+v.name+'. Next time it\'s used if it\'s still clear for your lorry; if not, you get the best route instead.',4500);};
 $('favBtn').onclick=()=>{if(!routes.to)return;const v={id:uid(),name:routes.to.name,lat:routes.to.lat,lng:routes.to.lng,notes:''};S.venues.push(v);compTarget={venueId:v.id};save();renderFavs();$('favBtn').style.display='none';toast('Saved as a venue. Add notes on the Shows tab.');};
 $('endBtn').onclick=()=>endDrive(false);
 let timeMode='leave';
