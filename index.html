@@ -68,21 +68,31 @@ html.land .landonly{display:revert!important}
 html.land #tripCard{display:block!important}
 html.land #truckCard{display:flex!important}
 html.land .app{flex-direction:row}
-html.land .tabs{order:-1;display:flex;flex-direction:column;width:84px;flex:0 0 84px;border-top:none;border-right:1px solid var(--line2);padding:calc(var(--sat) + 10px) 0 calc(var(--sab) + 8px) env(safe-area-inset-left);gap:4px;overflow-y:auto}
+html.land{--sl:calc(env(safe-area-inset-left) * .35);--sr:env(safe-area-inset-right);--rail:calc(72px + var(--sl))}
+html.land .tabs{order:-1;display:flex;flex-direction:column;width:var(--rail);flex:0 0 var(--rail);border-top:none;border-right:1px solid var(--line2);padding:calc(var(--sat) + 8px) 0 8px var(--sl);gap:2px;overflow-y:auto}
 html.land .tabs button{min-height:56px;flex:0 0 auto}
-html.land .view{padding:12px 14px 80px calc(14px)}
+html.land .view{padding:12px 14px 14px 14px}
+html.land #v-plan{padding-bottom:84px}
 html.land #v-plan{flex:0 0 370px;max-width:370px;border-right:1px solid var(--line2)}
 html.land #v-plan h1{font-size:24px}
 html.land #truckLine{display:none}
-html.land #pmapWrap{position:fixed!important;top:0!important;bottom:0!important;right:0!important;left:calc(84px + 370px + env(safe-area-inset-left))!important;margin:0!important;z-index:1}
+html.land #pmapWrap{position:fixed!important;top:0!important;bottom:0!important;right:0!important;left:calc(var(--rail) + 370px)!important;margin:0!important;z-index:1}
 html.land #pmap{height:100%!important;border-radius:0;border:none}
 html.land:not(.planv) #pmapWrap{display:none!important}
-html.land #pmapWrap .mapctl{top:56px}
+html.land #pmapWrap .mapctl{top:56px;right:calc(8px + var(--sr))}
+html.land #pTraffic{right:calc(8px + var(--sr))!important}
+html.land #pMeBtn{right:calc(8px + var(--sr))!important}
+html.land #sumBar{right:calc(64px + var(--sr));bottom:calc(8px + env(safe-area-inset-bottom))}
+html.land .leaflet-control-attribution{margin-right:var(--sr)!important}
+html.land #v-plan>.row:first-child{display:none}
+html.land #routeBtn{position:sticky;bottom:-72px;z-index:5;box-shadow:0 6px 18px rgba(0,0,0,.55)}
+html.land .fab{right:calc(12px + var(--sr))}
+html.land .view{padding-top:calc(var(--sat) + 10px)}
 html.land #pMeBtn{bottom:auto!important;top:212px}
 html.land #startBtn,html.land #favBtn{display:none!important}
 html.land #v-plan.hasRoute #tripCard{display:none!important}
 html.land:not(.hasroute) #sumBar{display:none!important}
-html.land #readyBar{position:fixed;left:calc(84px + env(safe-area-inset-left));bottom:0;width:370px;z-index:700}
+html.land #readyBar{position:fixed;left:var(--rail);bottom:0;width:370px;z-index:700;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
 html.land #dmap{left:calc(340px + env(safe-area-inset-left))}
 html.land .ban,html.land #alertbox{right:auto;width:320px;left:calc(10px + env(safe-area-inset-left))}
 html.land .spd{left:calc(352px + env(safe-area-inset-left));top:calc(var(--sat) + 12px)!important}
