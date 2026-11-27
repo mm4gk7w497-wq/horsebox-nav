@@ -89,6 +89,8 @@ input:focus{outline:2px solid var(--acc);outline-offset:0}
 .fab svg{width:22px;height:22px}
 .sheet{position:absolute;left:0;right:0;bottom:0;background:var(--bg);border-radius:24px 24px 0 0;padding:14px 18px calc(var(--sab) + var(--badge) + 8px);z-index:500}
 .endb{height:46px;padding:0 18px;border-radius:23px;background:#2A1414;color:#FF9A9A;font-weight:700;border:none}
+.car{width:44px;height:44px;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}
+.car svg{width:40px;height:40px;transition:transform .4s}
 .me{width:26px;height:26px;border-radius:13px;background:var(--acc);border:4px solid #0E1116;box-shadow:0 0 0 8px rgba(255,176,32,.25)}
 .feed .it{display:flex;gap:12px;background:var(--card);border-radius:14px;padding:12px;margin-bottom:8px}
 .feed .ic{width:36px;height:36px;border-radius:10px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-weight:800}
@@ -239,6 +241,7 @@ textarea{background:#0E1116;border:1px solid var(--line);border-radius:10px;padd
   <div class="spd" id="spd"><div class="sign" id="spdSign" style="display:none"></div><div class="cur" id="spdCur">0 mph</div></div>
   <div class="fab" id="fab">
     <button id="muteBtn" aria-label="Mute or unmute voice"><svg viewBox="0 0 24 24" fill="none" stroke="#F2F4F7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path id="muteWave" d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></button>
+    <button id="compBtn" aria-label="Switch between direction-up and north-up"><svg viewBox="0 0 24 24" aria-hidden="true" id="compSvg"><path d="M12 3l4 9h-8z" fill="#FF6B5B"/><path d="M12 21l-4-9h8z" fill="#F2F4F7"/></svg></button>
     <button id="recBtn" aria-label="Centre on my position"><svg viewBox="0 0 24 24" fill="none" stroke="#F2F4F7" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
     <button id="trafBtn" aria-label="Show or hide traffic"><svg viewBox="0 0 24 24" fill="none" stroke="#F2F4F7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="3"/><circle cx="12" cy="7" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="17" r="1.6"/></svg></button>
     <button id="hazBtn" aria-label="Log a hazard here"><svg viewBox="0 0 24 24" fill="none" stroke="#F2F4F7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22V4"/><path d="M4 4h12l-2 4 2 4H4"/></svg></button>
@@ -277,13 +280,14 @@ textarea{background:#0E1116;border:1px solid var(--line);border-radius:10px;padd
 <div class="toast" id="toast"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-rotate@0.6.2/dist/leaflet-rotate.js"></script>
 <script>
 "use strict";
 /* ---------- storage ---------- */
 const KEY='hbnav.v1';
 const DEF={apiKey:'',mapStyle:'here',
   truck:{h:null,w:null,l:null,axles:2,gross:12000,cur:12000,horses:0,empty:null,horseKg:550,extras:300},
-  prefs:{turns:true,uturns:true,dirt:true,ferry:true,tunnel:false,motorway:false,voice:true,smooth:true,traffic:true},
+  prefs:{turns:true,uturns:true,dirt:true,ferry:true,tunnel:false,motorway:false,voice:true,smooth:true,traffic:true,headUp:true},
   welfareH:3,favs:[],feed:[],last:null,venues:[],comps:[],home:null};
 let S;
 try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem(KEY)||'{}'));S.truck=Object.assign({},DEF.truck,S.truck);S.prefs=Object.assign({},DEF.prefs,S.prefs);}catch(e){S=JSON.parse(JSON.stringify(DEF));}
@@ -598,10 +602,11 @@ function startDrive(sim){
   S.feed=[];logA('info','Drive started','To '+routes.to.name+' · '+fmtDist(r.len)+' · '+fmtDur(r.dur));
   r.notices.forEach(n=>logA(n.severity==='critical'?'bad':'warn',n.severity==='critical'?'Route restriction':'Route note',n.title||n.code));
   $('drive').classList.add('on');
-  if(!dmap){dmap=L.map('dmap',{zoomControl:false,attributionControl:true});dmap._hbTiles=tileLayer().addTo(dmap);dmap.on('dragstart',()=>{if(N)N.follow=false;});}
+  if(!dmap){dmap=L.map('dmap',{zoomControl:false,attributionControl:true,rotate:true,bearing:0,touchRotate:false,rotateControl:false,shiftKeyRotate:false});dmap._hbTiles=tileLayer().addTo(dmap);dmap.on('dragstart',()=>{if(N)N.follow=false;});}
   if(dRoute)dmap.removeLayer(dRoute);dRoute=L.polyline(r.coords,{color:'#FFB020',weight:9,opacity:.95}).addTo(dmap);
-  if(!dMe)dMe=L.marker(r.coords[0],{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[26,26],iconAnchor:[13,13]}),zIndexOffset:1000}).addTo(dmap);
-  dmap.invalidateSize();dmap.setView(r.coords[0],16);syncTraffic(dmap);
+  if(!dMe)dMe=L.marker(r.coords[0],{icon:L.divIcon({className:'',html:'<div class="car"><svg viewBox="0 0 40 40" id="carSvg"><circle cx="20" cy="20" r="18" fill="rgba(255,176,32,.22)"/><path d="M20 6 L31 31 L20 25 L9 31 Z" fill="#FFB020" stroke="#0E1116" stroke-width="2.5" stroke-linejoin="round"/></svg></div>',iconSize:[44,44],iconAnchor:[22,22]}),zIndexOffset:1000,rotateWithView:false}).addTo(dmap);
+  N.heading=r.coords.length>1?bearing(r.coords[0],r.coords[1]):0;N.shown=r.coords[0];
+  dmap.invalidateSize();dmap.setView(r.coords[0],17);syncTraffic(dmap);setTimeout(()=>placeCar(true),80);
   clearInterval(trafT);if(!sim){trafT=setInterval(liveCheck,300000);setTimeout(()=>{checkIncidents().catch(()=>{});},15000);}
   setTimeout(()=>{dmap.invalidateSize();layoutDrive();},60);
   renderChips();
@@ -628,18 +633,29 @@ function findOnRoute(p){
   const lo=Math.max(0,N.idx-10),hi=Math.min(n-2,N.idx+400);
   const scan=(a,b)=>{for(let i=a;i<=b;i++){const q=projSeg(p,r.coords[i],r.coords[i+1]);if(q.d<best.d)best={d:q.d,i,t:q.t};}};
   scan(lo,hi);if(best.d>80)scan(0,n-2);
-  return{off:best.d,idx:best.i,along:r.cum[best.i]+best.t*(r.cum[best.i+1]-r.cum[best.i])};
+  const a=r.coords[best.i],b=r.coords[best.i+1];
+  return{off:best.d,idx:best.i,t:best.t,pt:[a[0]+(b[0]-a[0])*best.t,a[1]+(b[1]-a[1])*best.t],along:r.cum[best.i]+best.t*(r.cum[best.i+1]-r.cum[best.i])};
 }
 function onPos(pos){
   if(!N)return;
   const c=pos.coords,p=[c.latitude,c.longitude],now=pos.timestamp||Date.now();
+  if(N.lastT&&now<=N.lastT)return;
   let spd=c.speed!=null&&c.speed>=0?c.speed:null;
   if(N.last){const dd=hav(N.last,p),dt=(now-N.lastT)/1000;if(dt>0&&(c.accuracy||0)<50&&dd/dt<45){N.driven+=dd;if(spd==null)spd=dd/dt;}
     if(spd!=null&&N.lastSpd!=null&&dt>0&&dt<4&&(N.lastSpd-spd)/dt>3.5&&N.lastSpd>5){N.harsh++;logA('warn','Harsh brake',Math.round(mph(N.lastSpd))+' → '+Math.round(mph(spd))+' mph');}}
   N.last=p;N.lastT=now;N.lastSpd=spd;N.spd=spd||0;
-  dMe.setLatLng(p);if(N.follow)dmap.panTo(p,{animate:true,duration:.6});
   const m=findOnRoute(p);
-  if(m.off>50&&(c.accuracy||0)<60){N.offCount++;}else{N.offCount=0;N.idx=m.idx;N.along=Math.max(N.along-30,m.along);}
+  if(m.off>50&&(c.accuracy||0)<60){N.offCount++;}else{N.offCount=0;N.idx=m.idx;N.along=(m.along<N.along-250)?m.along:Math.max(N.along,m.along);}
+  // where to draw the arrow: on the road when we're on the route, otherwise the raw GPS point
+  const onRoad=m.off<30&&N.offCount===0&&m.along>=N.along-5;
+  const shown=onRoad?m.pt:p;
+  if((c.accuracy||0)<80)N.shown=shown;
+  // heading: GPS course when moving, otherwise the direction of the road
+  let hd=null;
+  if(c.heading!=null&&!isNaN(c.heading)&&(spd||0)>3)hd=c.heading;
+  else if(onRoad){const r=N.r,i=Math.min(m.idx,r.coords.length-2);hd=bearing(r.coords[i],r.coords[i+1]);}
+  if(hd!=null){let d=((hd-N.heading+540)%360)-180;N.heading=(N.heading+d*0.6+360)%360;}
+  placeCar();
   if(N.offCount>=3&&now-N.lastReroute>20000&&!N.sim){reroute(p);}
   update();
 }
@@ -916,7 +932,25 @@ function setTimeMode(m){timeMode=m;$('modeLeave').setAttribute('aria-pressed',m=
 $('modeLeave').onclick=()=>setTimeMode('leave');$('modeArrive').onclick=()=>setTimeMode('arrive');setTimeMode('leave');
 $('clearBtn').onclick=()=>{clearPlan();toast('Route cleared',2000);};
 $('muteBtn').onclick=()=>{muted=!muted;$('muteWave').style.display=muted?'none':'';if(muted&&'speechSynthesis'in window)speechSynthesis.cancel();toast(muted?'Voice off':'Voice on',1500);};
-$('recBtn').onclick=()=>{if(N&&N.last){N.follow=true;dmap.setView(N.last,16);}};
+$('recBtn').onclick=()=>{if(N&&N.shown){N.follow=true;placeCar(true);}};
+$('compBtn').onclick=()=>{S.prefs.headUp=!S.prefs.headUp;save();if(N){N.follow=true;placeCar(true);}toast(S.prefs.headUp?'Direction of travel up':'North up',1500);};
+function placeCar(jump){
+  if(!N||!dMe||!N.shown)return;
+  dMe.setLatLng(N.shown);
+  const bear=S.prefs.headUp?N.heading:0;
+  const car=document.getElementById('carSvg');if(car)car.style.transform='rotate('+(S.prefs.headUp?0:N.heading)+'deg)';
+  const cs=document.getElementById('compSvg');if(cs)cs.style.transform='rotate('+(-bear)+'deg)';
+  if(!N.follow)return;
+  if(dmap.setBearing)dmap.setBearing(-bear);
+  if(!jump&&dmap.getZoom()<14)jump=true;
+  const z=jump?17:dmap.getZoom();
+  // keep the arrow in the lower part of the screen so you see more road ahead
+  const sz=dmap.getSize(),ahead=sz.y*0.2;
+  const rad=bear*Math.PI/180,mpp=40075016*Math.cos(N.shown[0]*Math.PI/180)/Math.pow(2,z+8);
+  const d=ahead*mpp,dLat=d*Math.cos(rad)/111320,dLng=d*Math.sin(rad)/(111320*Math.cos(N.shown[0]*Math.PI/180));
+  const ctr=[N.shown[0]+dLat,N.shown[1]+dLng];
+  if(jump)dmap.setView(ctr,z,{animate:false});else dmap.panTo(ctr,{animate:true,duration:.8,easeLinearity:1});
+}
 $('trafBtn').onclick=()=>{S.prefs.traffic=!S.prefs.traffic;save();[pmap,dmap].forEach(syncTraffic);toast(S.prefs.traffic?'Traffic on':'Traffic off',1500);};
 $('pTraffic').onclick=$('trafBtn').onclick;
 $('pMeBtn').onclick=async()=>{if(here)showMe(here,true);try{showMe(await locate(),true);}catch(e){toast(e.message,5000);}};
