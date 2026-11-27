@@ -436,7 +436,7 @@ function fpDecode(str){
 
 /* ---------- HERE API ---------- */
 /* ---------- HERE usage meter: counts this phone's requests per calendar month and keeps you inside the free allowance ---------- */
-const USVC=[['truck','Truck routing',5000],['car','Car routing',2500],['traffic','Traffic (incidents + traffic map)',5000],['search','Place search',5000],['tiles','HERE map tiles',5000]];
+const USVC=[['truck','Truck routing',5000],['car','Car routing',30000],['traffic','Traffic (incidents + traffic map)',5000],['search','Place search',5000],['tiles','HERE map tiles',30000]];
 function usageNow(){const m=new Date().toISOString().slice(0,7);let u=S.usage;if(!u||u.month!==m){if(u&&u.month)S.usageHist=[{month:u.month,c:u.c}].concat(S.usageHist||[]).slice(0,3);u=S.usage={month:m,c:{},warned:{}};}return u;}
 function usageLimit(k){const o=(S.usageLimits||{})[k];return o>0?o:USVC.find(x=>x[0]===k)[2];}
 function svcOf(url){if(url.includes('router.hereapi.com'))return url.includes('transportMode=car')?'car':'truck';if(url.includes('autosuggest'))return 'search';if(url.includes('traffic'))return 'traffic';if(url.includes('maps.hereapi.com'))return 'tiles';return null;}
