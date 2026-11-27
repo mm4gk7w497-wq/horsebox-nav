@@ -19,6 +19,7 @@ def req(url, data=None, token=None):
             return j
         except urllib.error.HTTPError as e:
             body = e.read()[:300]
+            if e.code == 403: log('refused by server:', e.headers.get('server', '?'), '| via:', e.headers.get('via', '-'))
             if e.code == 404: return []
             if e.code in (429, 500, 502, 503, 504) and attempt < 4: time.sleep(5 * (attempt + 1)); continue
             sys.exit(f'HTTP {e.code} for {url.split("?")[0]}: {body!r}')
@@ -32,7 +33,7 @@ def req(url, data=None, token=None):
 def token():
     cid, sec = os.environ.get('FUEL_FINDER_CLIENT_ID'), os.environ.get('FUEL_FINDER_CLIENT_SECRET')
     if not cid or not sec: sys.exit('Missing FUEL_FINDER_CLIENT_ID / FUEL_FINDER_CLIENT_SECRET secrets')
-    j = req(BASE + '/oauth/generate_access_token', {'grant_type': 'client_credentials', 'client_id': cid, 'client_secret': sec})
+    j = req(BASE + '/oauth/generate_access_token', {'client_id': cid.strip(), 'client_secret': sec.strip()})
     if not isinstance(j, dict) or 'access_token' not in j: sys.exit('Token reply without access_token, keys: ' + (', '.join(j.keys()) if isinstance(j, dict) else type(j).__name__))
     log('token ok')
     return j['access_token']
