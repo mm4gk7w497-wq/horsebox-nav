@@ -1,7 +1,7 @@
 // Horsebox Nav offline shell.
 // The app page is fetched fresh whenever there is signal (so updates arrive straight away),
 // and served from the phone when there is no signal. Icons and the map library are kept on the phone.
-const CACHE = 'hbnav-v2';
+const CACHE = 'hbnav-v3';
 const SHELL = [
   './',
   './index.html',

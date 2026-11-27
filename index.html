@@ -15,7 +15,10 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--badge:0px;--bg:#0E1116;--card:#171B22;--line:#2A313C;--line2:#1F252E;--txt:#F2F4F7;--mut:#9AA4B2;--acc:#FFB020;--ok:#7EE2A8;--okbg:#1E2E24;--warn:#FFC966;--warnbg:#33291A;--bad:#FF9F70;--badbg:#2B1A10;--sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom)}
-:root{color-scheme:dark}
+:root{color-scheme:dark;--chip:#1B2230;--info:#172638;--infot:#7FB4FF;--sumbg:#10261C;--in:#0E1116;--sub:#C9D1DB;--badt:#FF9A9A;--okm:#A8C9B8;--g:14,17,22}
+html.day{color-scheme:light;--chip:#E7E1D5;--info:#DDE8F7;--infot:#1F5FB0;--sumbg:#E0F1E6;--bg:#F3F0EA;--card:#FFFFFF;--line:#D2CBBE;--line2:#E4DED3;--txt:#15181D;--mut:#5A6371;--acc:#F5A300;--ok:#17703F;--okbg:#DCF0E3;--warn:#865600;--warnbg:#FAEDD2;--bad:#B0431A;--badbg:#FAE2D5;--in:#FFFFFF;--sub:#39414C;--badt:#B3261E;--okm:#2D6A4C;--g:255,255,255}
+html.day #drive{background:#E9E5DC}html.day .fab button svg{stroke:#15181D}html.day .endb{background:#F7DAD6;color:#9E1C14}
+html.day .leaflet-control-attribution,html.day .leaflet-control-attribution a{color:#5A6371}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,sans-serif;overscroll-behavior:none}
 button,input,select{font:inherit;color:inherit}
@@ -37,7 +40,7 @@ html.sa .app,html.sa #drive{bottom:auto;height:100vh;height:100lvh}
 input[type=datetime-local],input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:left}
 input::-webkit-date-and-time-value{text-align:left}
 .field{min-width:0}
-input[type=text],input[type=number],input[type=password],input[type=datetime-local],input[type=date],input[type=time],select{background:#0E1116;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:17px;width:100%;min-height:46px}
+input[type=text],input[type=number],input[type=password],input[type=datetime-local],input[type=date],input[type=time],select{background:var(--in);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:17px;width:100%;min-height:46px}
 input:focus{outline:2px solid var(--acc);outline-offset:0}
 .btn{min-height:52px;border-radius:14px;border:none;background:var(--acc);color:#0E1116;font-weight:700;font-size:17px;width:100%;display:flex;align-items:center;justify-content:center;gap:8px}
 .btn.sec{background:var(--card);color:var(--txt);border:1px solid var(--line);font-weight:600}
@@ -46,23 +49,23 @@ input:focus{outline:2px solid var(--acc);outline-offset:0}
 .sw{width:48px;height:28px;border-radius:14px;background:var(--line);padding:3px;display:flex;flex-shrink:0}
 .sw i{width:22px;height:22px;border-radius:11px;background:var(--mut);display:block}
 .tog[aria-pressed=true] .sw{background:var(--acc);justify-content:flex-end}
-.tog[aria-pressed=true] .sw i{background:#0E1116}
+.tog[aria-pressed=true] .sw i{background:var(--in)}
 .tabs{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line2);background:#12161C;padding-bottom:calc(var(--sab) + var(--badge))}
 .tabs button{background:none;border:none;color:var(--mut);font-size:11px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0 7px;min-height:56px}
 .landonly{display:none!important}
 .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.seg button{background:#0E1116;border:none;min-height:36px;padding:0 14px;font-size:13px;color:var(--txt)}
+.seg button{background:var(--in);border:none;min-height:36px;padding:0 14px;font-size:13px;color:var(--txt)}
 .seg button[aria-pressed=true]{background:var(--acc);color:#0E1116;font-weight:700}
 .wbar{height:8px;border-radius:4px;background:#222833;overflow:hidden;margin-top:6px}.wbar i{display:block;height:100%;width:0;background:#3DD68C;border-radius:4px}
 .mapctl{position:absolute;right:8px;top:52px;z-index:600;display:flex;flex-direction:column;gap:8px}
-.mapctl button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(14,17,22,.9);color:#F2F4F7;font-size:22px;display:flex;align-items:center;justify-content:center}
+.mapctl button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(var(--g),.9);color:var(--txt);font-size:22px;display:flex;align-items:center;justify-content:center}
 .nbadge{position:absolute;top:4px;right:calc(50% - 22px);min-width:18px;height:18px;border-radius:9px;background:#E5484D;color:#fff;font-size:11px;line-height:18px;text-align:center;padding:0 4px;display:none}
-.hz{width:26px;height:26px;border-radius:13px;background:#33291A;border:2px solid #FFC966;color:#FFC966;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:14px}
-.hz.b{background:#3A1D12;border-color:#FF7A45;color:#FF9F70}
-#truckCard{position:absolute;top:10px;left:10px;z-index:600;background:rgba(14,17,22,.92);border:1.5px solid var(--line);border-radius:14px;padding:8px 10px;text-align:left;display:flex;align-items:center;gap:8px;max-width:calc(100% - 76px - var(--sr,0px))}
+.hz{width:26px;height:26px;border-radius:13px;background:var(--warnbg);border:2px solid #FFC966;color:var(--warn);font-weight:800;display:flex;align-items:center;justify-content:center;font-size:14px}
+.hz.b{background:#3A1D12;border-color:#FF7A45;color:var(--bad)}
+#truckCard{position:absolute;top:10px;left:10px;z-index:600;background:rgba(var(--g),.92);border:1.5px solid var(--line);border-radius:14px;padding:8px 10px;text-align:left;display:flex;align-items:center;gap:8px;max-width:calc(100% - 76px - var(--sr,0px))}
 #truckCard span{overflow:hidden;text-overflow:ellipsis}
-#sumBar{position:absolute;left:10px;right:64px;bottom:10px;z-index:600;background:rgba(14,17,22,.94);border:1px solid var(--line);border-radius:16px;padding:8px 10px}
-.sb-acts{display:flex;gap:6px;margin-top:6px;flex-wrap:nowrap}.sb-acts button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:#171B22;padding:0 10px;font-size:12px;white-space:nowrap}
+#sumBar{position:absolute;left:10px;right:64px;bottom:10px;z-index:600;background:rgba(var(--g),.94);border:1px solid var(--line);border-radius:16px;padding:8px 10px}
+.sb-acts{display:flex;gap:6px;margin-top:6px;flex-wrap:nowrap}.sb-acts button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 10px;font-size:12px;white-space:nowrap}
 .sb-acts .go{margin-left:auto;background:var(--acc);color:#0E1116;font-weight:800;border:none;padding:0 14px;font-size:14px}
 /* ---------- landscape ---------- */
 html.land .landonly{display:revert!important}
@@ -103,11 +106,11 @@ html.land .sheet{right:auto;width:340px;border-radius:0 24px 0 0;padding-left:ca
 .tabs button.on{color:var(--acc);font-weight:600;background:rgba(255,176,32,.12);border-radius:12px;margin:4px 3px}
 .badge{border:1.5px solid var(--acc);background:rgba(255,176,32,.1);color:var(--acc);border-radius:20px;min-height:40px;padding:0 12px;font-weight:700;font-size:13px;display:flex;align-items:center;gap:6px}
 .inrow{display:flex;gap:6px}.inrow input{flex:1;min-width:0}
-.ib{width:46px;min-height:46px;border-radius:10px;border:1px solid var(--line);background:#0E1116;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.ib{width:46px;min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--in);display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .hscroll{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin-top:2px;padding-bottom:2px}.hscroll::-webkit-scrollbar{display:none}
 .hscroll .chip{flex-shrink:0;white-space:nowrap}
-.timebtn{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:#0E1116;padding:0 12px;font-size:15px;text-align:left}
-#readyBar{display:none;align-items:center;gap:10px;background:#10261C;border-top:1px solid #1F5A3F;padding:8px 14px}
+.timebtn{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--in);padding:0 12px;font-size:15px;text-align:left}
+#readyBar{display:none;align-items:center;gap:10px;background:var(--sumbg);border-top:1px solid #1F5A3F;padding:8px 14px}
 #readyBar.on{display:flex}
 .tabs svg{width:24px;height:24px}
 .sug{margin-top:4px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
@@ -123,7 +126,7 @@ html.land .sheet{right:auto;width:340px;border-radius:0 24px 0 0;padding-left:ca
 .big{font-size:30px;font-weight:700;letter-spacing:-.5px}
 #pmap{height:max(340px,50vh);border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#151A21}
 .leaflet-container{background:#151A21}
-.leaflet-control-attribution{font-size:9px;background:rgba(14,17,22,.7)!important;color:#9AA4B2}
+.leaflet-control-attribution{font-size:9px;background:rgba(var(--g),.7)!important;color:#9AA4B2}
 .leaflet-control-attribution a{color:#9AA4B2}
 /* drive */
 #drive{position:fixed;inset:0;display:none;background:#131820;z-index:50}
@@ -142,24 +145,24 @@ html.land .sheet{right:auto;width:340px;border-radius:0 24px 0 0;padding-left:ca
 #alertbox .s{font-size:13px;line-height:1.4;margin-top:2px;opacity:.9}
 .spd{position:absolute;left:12px;z-index:500;text-align:center}
 .spd .sign{width:64px;height:64px;border-radius:32px;background:#fff;border:6px solid #D7263D;color:#111;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:24px}
-.spd .cur{margin-top:6px;font-size:12px;font-weight:700;background:rgba(14,17,22,.85);border-radius:8px;padding:4px 0}
+.spd .cur{margin-top:6px;font-size:12px;font-weight:700;background:rgba(var(--g),.85);border-radius:8px;padding:4px 0}
 .fab{position:absolute;right:12px;z-index:500;display:flex;flex-direction:column;gap:10px}
 .fab button{width:50px;height:50px;border-radius:25px;border:1px solid var(--line);background:var(--card);display:flex;align-items:center;justify-content:center}
 .fab svg{width:22px;height:22px}
 .sheet{position:absolute;left:0;right:0;bottom:0;background:var(--bg);border-radius:24px 24px 0 0;padding:14px 18px calc(var(--sab) + var(--badge) + 8px);z-index:500}
-.endb{height:46px;padding:0 18px;border-radius:23px;background:#2A1414;color:#FF9A9A;font-weight:700;border:none}
+.endb{height:46px;padding:0 18px;border-radius:23px;background:#2A1414;color:var(--badt);font-weight:700;border:none}
 .car{width:44px;height:44px;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}
 .car svg{width:40px;height:40px;transition:transform .4s}
 .me{width:26px;height:26px;border-radius:13px;background:var(--acc);border:4px solid #0E1116;box-shadow:0 0 0 8px rgba(255,176,32,.25)}
 .feed .it{display:flex;gap:12px;background:var(--card);border-radius:14px;padding:12px;margin-bottom:8px}
 .feed .ic{width:36px;height:36px;border-radius:10px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-weight:800}
-.toast{position:fixed;left:16px;right:16px;bottom:calc(var(--sab) + var(--badge) + 80px);background:#222833;border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:14px;z-index:900;display:none}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(var(--sab) + var(--badge) + 80px);background:#222833;color:#F2F4F7;border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:14px;z-index:900;display:none}
 .hint{font-size:13px;color:var(--mut);line-height:1.45;margin-top:8px}
-.err{color:#FF9A9A;font-size:14px;margin-top:8px;line-height:1.4}
+.err{color:var(--badt);font-size:14px;margin-top:8px;line-height:1.4}
 a{color:#7FB4FF}
-textarea{background:#0E1116;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:15px;color:inherit;width:100%;min-height:70px;resize:vertical}
-.lb{font-size:13px;padding:0 12px;min-height:40px;border-radius:10px;border:1px solid var(--line);background:#0E1116;color:var(--txt)}
-.lb.d{color:#FF9A9A}
+textarea{background:var(--in);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:15px;color:inherit;width:100%;min-height:70px;resize:vertical}
+.lb{font-size:13px;padding:0 12px;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--in);color:var(--txt)}
+.lb.d{color:var(--badt)}
 .leave{font-size:34px;font-weight:800;color:var(--acc);letter-spacing:-.5px}
 </style>
 </head>
@@ -192,7 +195,8 @@ textarea{background:#0E1116;border:1px solid var(--line);border-radius:10px;padd
   <div class="card landonly" id="tripCard" style="margin-top:10px">
     <div class="row"><b>Trip details</b><span class="small mut" id="tripState"></span></div>
     <div class="row" style="margin-top:8px;gap:8px">
-      <div class="row" style="gap:8px"><span class="small">Horses</span><button class="ib" id="tripMinus" aria-label="One fewer horse" style="width:40px;min-height:40px">−</button><b id="tripH" style="width:16px;text-align:center">0</b><button class="ib" id="tripPlus" aria-label="One more horse" style="width:40px;min-height:40px">+</button></div>
+      <div class="chips" id="tripPick" style="display:none;flex:1;margin:0"></div>
+      <div class="row" id="tripCount" style="gap:8px"><span class="small">Horses</span><button class="ib" id="tripMinus" aria-label="One fewer horse" style="width:40px;min-height:40px">−</button><b id="tripH" style="width:16px;text-align:center">0</b><button class="ib" id="tripPlus" aria-label="One more horse" style="width:40px;min-height:40px">+</button></div>
       <div class="field" style="width:120px"><label for="tripLoad" style="font-size:11px">Load (kg)</label><input id="tripLoad" type="number" inputmode="numeric" style="min-height:40px;padding:8px"></div>
     </div>
     <div class="row small" style="margin-top:8px"><span id="tripW"></span><span id="tripPct" class="mut"></span></div>
@@ -207,13 +211,13 @@ textarea{background:#0E1116;border:1px solid var(--line);border-radius:10px;padd
     <button class="landonly" id="truckCard" aria-label="Truck and load for this trip"></button>
     <div class="mapctl"><button id="trafRound" class="landonly" aria-label="Show or hide traffic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F2F4F7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="3"/><circle cx="12" cy="7" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="17" r="1.6"/></svg></button><button id="layBtn" aria-label="Switch map style"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F2F4F7" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg></button><button id="zIn" aria-label="Zoom in">+</button><button id="zOut" aria-label="Zoom out">−</button></div>
     <div class="landonly" id="sumBar"></div>
-    <button id="pTraffic" class="lb" style="position:absolute;top:8px;right:8px;z-index:600;min-height:36px;background:rgba(14,17,22,.92);border:1.5px solid #3A4352;display:flex;align-items:center;gap:8px"><span id="pTrafTxt">Traffic</span><i id="pTrafDot" style="width:10px;height:10px;border-radius:5px;background:#5B6573;display:block"></i></button>
-    <button id="pMeBtn" aria-label="Centre the map on me" style="position:absolute;bottom:22px;right:8px;z-index:600;width:44px;height:44px;border-radius:22px;border:1px solid var(--line);background:rgba(14,17,22,.88);display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F2F4F7" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button></div>
+    <button id="pTraffic" class="lb" style="position:absolute;top:8px;right:8px;z-index:600;min-height:36px;background:rgba(var(--g),.92);border:1.5px solid #3A4352;display:flex;align-items:center;gap:8px"><span id="pTrafTxt">Traffic</span><i id="pTrafDot" style="width:10px;height:10px;border-radius:5px;background:#5B6573;display:block"></i></button>
+    <button id="pMeBtn" aria-label="Centre the map on me" style="position:absolute;bottom:22px;right:8px;z-index:600;width:44px;height:44px;border-radius:22px;border:1px solid var(--line);background:rgba(var(--g),.88);display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F2F4F7" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button></div>
   <div id="routes" style="margin-top:12px"></div>
   <button class="btn" id="startBtn" style="display:none">Start drive</button>
   <button class="btn sec" id="simBtn" style="display:none;margin-top:10px">Test drive (simulated)</button>
   <button class="btn sec" id="favBtn" style="display:none;margin-top:10px">Save destination as a venue</button>
-  <button class="btn sec" id="clearBtn" style="display:none;margin-top:10px;color:#FF9A9A">Clear route</button>
+  <button class="btn sec" id="clearBtn" style="display:none;margin-top:10px;color:var(--badt)">Clear route</button>
 </section>
 
 <!-- SHOWS -->
@@ -274,6 +278,14 @@ textarea{background:#0E1116;border:1px solid var(--line);border-radius:10px;padd
     <div class="field"><label for="tE">Empty weight (kg)</label><input id="tE" type="number" step="10" inputmode="numeric" placeholder="From the plate or weighbridge"></div>
     <div class="field"><label for="tHW">Average horse (kg)</label><input id="tHW" type="number" step="10" inputmode="numeric"></div>
   </div>
+  <div class="lbl">My horses</div>
+  <div id="horseList"></div>
+  <div class="row" style="gap:8px;margin-top:8px;align-items:flex-end">
+    <div class="field" style="flex:1"><label for="hName">Name</label><input id="hName" type="text" autocomplete="off" placeholder="e.g. Luna"></div>
+    <div class="field" style="width:110px"><label for="hKg">Weight (kg)</label><input id="hKg" type="number" step="10" inputmode="numeric" placeholder="550"></div>
+    <button class="lb" id="hAdd" style="min-height:46px;background:var(--acc);color:#0E1116;font-weight:700;border:none">Add</button>
+  </div>
+  <div class="hint">Add each horse with its own weight. When you plan a trip you tick who is travelling and the weight is added up for you.</div>
   <div class="hint">These stay the same every trip. Routes avoid bridges and weight, width and length limits for them. Measure the height at the highest point, roof vents included. Horses and load are confirmed each time you plan a trip.</div>
 
   <div class="lbl">Route rules</div>
@@ -286,7 +298,8 @@ textarea{background:#0E1116;border:1px solid var(--line);border-radius:10px;padd
   <div class="lbl">Map and routing service</div>
   <div class="field"><label for="apiKey">HERE API key</label><input id="apiKey" type="password" autocomplete="off" placeholder="Paste your key"></div>
   <div class="hint">The key comes from a free HERE developer account (see the setup guide). It's stored only on this phone.</div>
-  <div class="field" style="margin-top:10px"><label for="mapStyle">Map</label><select id="mapStyle"><option value="here">HERE night map</option><option value="osm">OpenStreetMap</option></select></div>
+  <div class="field" style="margin-top:10px"><label>Day or night look</label><div class="seg" id="themeSeg" style="margin-top:4px"><button data-t="auto">Auto</button><button data-t="day">Day</button><button data-t="night">Night</button></div><div class="small mut" id="themeNote" style="margin-top:6px"></div></div>
+  <div class="field" style="margin-top:10px"><label for="mapStyle">Map</label><select id="mapStyle"><option value="here">HERE map</option><option value="osm">OpenStreetMap</option></select></div>
   <button class="btn" id="saveTruck" style="margin-top:16px">Save</button>
 
   <div class="lbl">Backup</div>
@@ -298,7 +311,7 @@ textarea{background:#0E1116;border:1px solid var(--line);border-radius:10px;padd
   <input type="file" id="restoreIn" accept=".json,application/json,text/plain" style="display:none">
 </section>
 
-<div id="readyBar" role="status"><div style="flex:1;min-width:0"><div class="small" style="color:#A8C9B8">Route ready</div><div id="readyTxt" style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div></div><button class="lb" id="readyGo" style="background:var(--acc);color:#0E1116;font-weight:700;border:none">Start</button></div>
+<div id="readyBar" role="status"><div style="flex:1;min-width:0"><div class="small" style="color:var(--okm)">Route ready</div><div id="readyTxt" style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div></div><button class="lb" id="readyGo" style="background:var(--acc);color:#0E1116;font-weight:700;border:none">Start</button></div>
 <nav class="tabs" aria-label="Main">
   <button class="on" data-v="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s6-6.2 6-10.5a6 6 0 0 0-12 0C6 14.8 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.2"/></svg>Plan</button>
   <button data-v="drive"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 19-9-9 19-2-8-8-2z"/></svg>Drive</button>
@@ -319,7 +332,7 @@ textarea{background:#0E1116;border:1px solid var(--line);border-radius:10px;padd
     <div class="then" id="nThen"></div>
   </div>
   <div id="alertbox" role="status"><div style="flex:1"><div class="t" id="aT"></div><div class="s" id="aS"></div><div class="chips" id="aBtns"></div></div></div>
-  <div class="spd" id="spd"><div class="sign" id="spdSign" style="display:none"></div><div id="spdLbl" class="small" style="display:none;margin-top:4px;font-size:10px;font-weight:700;color:#C9D1DB;background:rgba(14,17,22,.85);border-radius:6px;padding:2px 0;letter-spacing:.5px">ROAD LIMIT</div><div class="cur" id="spdCur">0 mph</div></div>
+  <div class="spd" id="spd"><div class="sign" id="spdSign" style="display:none"></div><div id="spdLbl" class="small" style="display:none;margin-top:4px;font-size:10px;font-weight:700;color:var(--sub);background:rgba(var(--g),.85);border-radius:6px;padding:2px 0;letter-spacing:.5px">ROAD LIMIT</div><div class="cur" id="spdCur">0 mph</div></div>
   <div class="fab" id="fab">
     <button id="muteBtn" aria-label="Mute or unmute voice"><svg viewBox="0 0 24 24" fill="none" stroke="#F2F4F7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path id="muteWave" d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></button>
     <button id="compBtn" aria-label="Switch between direction-up and north-up"><svg viewBox="0 0 24 24" aria-hidden="true" id="compSvg"><path d="M12 3l4 9h-8z" fill="#FF6B5B"/><path d="M12 21l-4-9h8z" fill="#F2F4F7"/></svg></button>
@@ -329,7 +342,7 @@ textarea{background:#0E1116;border:1px solid var(--line);border-radius:10px;padd
   </div>
   <div class="sheet">
     <div class="row">
-      <div><div class="row" style="justify-content:flex-start;gap:8px;align-items:baseline"><span class="big" style="color:var(--acc)" id="eta">--:--</span><span style="color:#C9D1DB" id="rem"></span></div><div class="small mut" id="road"></div></div>
+      <div><div class="row" style="justify-content:flex-start;gap:8px;align-items:baseline"><span class="big" style="color:var(--acc)" id="eta">--:--</span><span style="color:var(--sub)" id="rem"></span></div><div class="small mut" id="road"></div></div>
       <button class="endb" id="endBtn">End</button>
     </div>
     <div class="chips" id="dChips"></div>
@@ -340,7 +353,8 @@ textarea{background:#0E1116;border:1px solid var(--line);border-radius:10px;padd
   <div role="dialog" aria-modal="true" aria-labelledby="lsTitle" style="background:var(--bg);border-top:1px solid var(--line);border-radius:24px 24px 0 0;padding:18px 18px calc(var(--sab) + var(--badge) + 12px);width:100%;max-height:92vh;overflow-y:auto">
     <div class="row"><h2 id="lsTitle" style="margin:0;font-size:22px">Confirm this trip</h2><span class="small mut" id="lsTo"></span></div>
     <div class="chips" style="margin-top:10px"><button class="lb" id="lsEmpty">Empty box</button><button class="lb" id="lsLoaded">Loaded with horses</button></div>
-    <div class="card row" style="margin-top:14px">
+    <div id="lsPickBox" style="margin-top:14px;display:none"><div style="font-weight:600">Who's travelling?</div><div class="chips" id="lsPick" style="margin-top:8px"></div><div class="small mut" id="lsPickKg" style="margin-top:6px"></div></div>
+    <div class="card row" id="lsCountBox" style="margin-top:14px">
       <div><div style="font-weight:600">Horses on board</div><div class="small mut" id="lsHorseKg"></div></div>
       <div class="row" style="gap:12px">
         <button class="btn sec" style="width:46px;min-height:46px;border-radius:23px" id="hMinus" aria-label="One fewer horse">−</button>
@@ -353,7 +367,7 @@ textarea{background:#0E1116;border:1px solid var(--line);border-radius:10px;padd
       <div class="field"><label for="lsWeight">Weight today (kg)</label><input id="lsWeight" type="number" step="10" inputmode="numeric"></div>
     </div>
     <div class="hint" id="lsWeightHint"></div>
-    <div class="card small" style="margin-top:12px"><div class="row"><span class="mut">Truck</span><button class="lb" id="lsEditTruck">Change</button></div><div id="lsDims" style="margin-top:6px;color:#C9D1DB"></div></div>
+    <div class="card small" style="margin-top:12px"><div class="row"><span class="mut">Truck</span><button class="lb" id="lsEditTruck">Change</button></div><div id="lsDims" style="margin-top:6px;color:var(--sub)"></div></div>
     <div class="hint" id="lsSmooth"></div>
     <button class="btn" id="lsOk" style="margin-top:14px">Confirm and find route</button>
     <button class="btn sec" id="lsCancel" style="margin-top:10px">Cancel</button>
@@ -375,7 +389,8 @@ textarea{background:#0E1116;border:1px solid var(--line);border-radius:10px;padd
 const KEY='hbnav.v1';
 const DEF={apiKey:'',mapStyle:'here',
   truck:{h:null,w:null,l:null,axles:2,gross:12000,cur:12000,horses:0,empty:null,horseKg:550,extras:300},
-  prefs:{turns:true,uturns:true,dirt:true,ferry:true,tunnel:false,motorway:false,voice:true,smooth:true,traffic:true,headUp:true},
+  horses:[],
+  prefs:{theme:'auto',turns:true,uturns:true,dirt:true,ferry:true,tunnel:false,motorway:false,voice:true,smooth:true,traffic:true,headUp:true},
   welfareH:3,favs:[],feed:[],last:null,venues:[],comps:[],home:null};
 let S;
 try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem(KEY)||'{}'));S.truck=Object.assign({},DEF.truck,S.truck);S.prefs=Object.assign({},DEF.prefs,S.prefs);}catch(e){S=JSON.parse(JSON.stringify(DEF));}
@@ -455,14 +470,15 @@ async function getRoutes(from,to,dep,alts,pr){
   pr=pr||profileNow();const bad=validateProfile(pr);if(bad)throw new Error(bad);
   const base='https://router.hereapi.com/v8/routes?origin='+from[0]+','+from[1]+'&destination='+to[0]+','+to[1]+'&transportMode=truck&routingMode='+(S.prefs.rmode==='short'?'short':'fast')+'&apiKey='+encodeURIComponent(S.apiKey);
   const depQ=dep?'&departureTime='+encodeURIComponent(dep):'';
+  const fullSA='&return=polyline,summary,actions,instructions,incidents&spans=names,routeNumbers,speedLimit,incidents,streetAttributes&lang=en-GB&units=imperial'+(alts?'&alternatives=2':'')+'&'+truckParams(true,pr).join('&');
   const full='&return=polyline,summary,actions,instructions,incidents&spans=names,routeNumbers,speedLimit,incidents&lang=en-GB&units=imperial'+(alts?'&alternatives=2':'')+'&'+truckParams(true,pr).join('&');
   const mid='&return=polyline,summary,actions,instructions&spans=names,routeNumbers,speedLimit&lang=en-GB&units=imperial'+(alts?'&alternatives=2':'')+'&'+truckParams(true,pr).join('&');
   const lite='&return=polyline,summary,actions,instructions&lang=en-GB'+(alts?'&alternatives=2':'')+'&'+truckParams(false,pr).join('&');
   let j;
-  try{j=await hereFetch(base+depQ+full);}catch(e){if(e.status!==400)throw e;try{j=await hereFetch(base+depQ+mid);}catch(e2){if(e2.status!==400)throw e2;j=await hereFetch(base+depQ+lite);}}
+  for(const q of[fullSA,full,mid,lite]){try{j=await hereFetch(base+depQ+q);break;}catch(e){if(e.status!==400||q===lite)throw e;}}
   if(!j.routes||!j.routes.length){const n=(j.notices||[]).map(x=>x.title).join(' ');throw new Error('No lorry route found. '+n);}
   const snap=Object.assign({},pr),key=profileKey(pr);
-  return j.routes.map(x=>{const r=parseRoute(x);r.profile=snap;r.profileKey=key;r.critical=r.notices.some(n=>n.severity==='critical');return r;});
+  return j.routes.map(x=>{const r=parseRoute(x);r.profile=snap;r.profileKey=key;r.calcAt=Date.now();r.critical=r.notices.some(n=>n.severity==='critical');return r;});
 }
 /* ---------- safety rules ---------- */
 function validateProfile(pr){
@@ -478,6 +494,7 @@ function canDrive(r){
   if(!r)return 'No route planned.';
   if(r.critical)return 'HERE reports a restriction for your lorry on this route, so it can\'t be used for a real drive. Pick another route or plan again. Test drive still works.';
   if(r.profileKey!==profileKey())return 'Your truck or load has changed since this route was planned. Plan the route again.';
+  if(r.calcAt&&Date.now()-r.calcAt>36*3600e3)return 'This route was planned more than 36 hours ago. Plan it again.';
   return null;
 }
 async function carSummary(from,to){
@@ -507,7 +524,7 @@ async function carViolations(coords){
   }
   return [...out].slice(0,4);
 }
-function savePlan(){try{const r=routes[selIdx];if(!r)return;S.plan={at:Date.now(),r:JSON.parse(JSON.stringify(r,(k,v)=>k==='said'?undefined:v)),to:routes.to,from:routes.from,comp:routes.comp||null,avoids:routes.avoids||null};save();}catch(e){}}
+function savePlan(){try{const r=routes[selIdx];if(!r)return;S.plan={at:r.calcAt||Date.now(),r:JSON.parse(JSON.stringify(r,(k,v)=>k==='said'?undefined:v)),to:routes.to,from:routes.from,comp:routes.comp||null,avoids:routes.avoids||null};save();}catch(e){}}
 function restorePlan(){
   const p=S.plan;if(!p||!p.r||Date.now()-p.at>36*3600e3)return;
   const n=$('savedNote');n.style.display='block';
@@ -543,11 +560,11 @@ function parseRoute(r){
 /* ---------- maps ---------- */
 function tileLayer(){
   if(S.mapStyle==='here'&&S.apiKey){
-    const l=L.tileLayer('https://maps.hereapi.com/v3/base/mc/{z}/{x}/{y}/png8?style=explore.night&size=512&apiKey='+encodeURIComponent(S.apiKey),{maxZoom:20,tileSize:512,zoomOffset:-1,attribution:'© HERE'});
+    const l=L.tileLayer('https://maps.hereapi.com/v3/base/mc/{z}/{x}/{y}/png8?style='+(isDay()?'explore.day':'explore.night')+'&size=512&apiKey='+encodeURIComponent(S.apiKey),{maxZoom:20,tileSize:512,zoomOffset:-1,attribution:'© HERE'});
     let errs=0;l.on('tileerror',()=>{if(++errs===6){toast('HERE map tiles failed, switching to OpenStreetMap.');S.mapStyle='osm';save();l._map&&swapTiles(l._map,l);}});
     return l;
   }
-  return L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap',className:'osm'});
+  return L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap',className:isDay()?'':'osm'});
 }
 function swapTiles(map,old){map.removeLayer(old);const n=tileLayer();n.addTo(map);map._hbTiles=n;}
 let pmap,dmap,pLayers=[],dRoute,dMe;
@@ -648,9 +665,9 @@ function renderFavs(){
   const list=[];if(S.home)list.push({name:'Home',lat:S.home.lat,lng:S.home.lng,k:'home'});S.venues.forEach(v=>list.push(Object.assign({},venueDest(v),{name:v.name,venueId:v.id,k:'venue'})));
   (S.recents||[]).forEach(r=>{if(!list.some(x=>x.name===r.name))list.push(Object.assign({},r,{k:'recent'}));});
   const ic={home:'⌂ ',venue:'★ ',recent:'↺ '};
-  $('favChips').innerHTML=list.map((f,i)=>'<button class="chip '+(f.k==='recent'?'':'w')+'" style="border:none;min-height:36px'+(f.k==='recent'?';background:#1B2230;color:#C9D1DB':'')+'" data-i="'+i+'">'+ic[f.k]+esc(f.name)+'</button>').join('')
-    +'<button class="chip" id="addShowChip" style="border:none;min-height:36px;background:#1B2230;color:var(--acc)">+ Add show</button>';
-  $('favChips').querySelectorAll('button[data-i]').forEach(b=>{b.onclick=()=>{const f=list[+b.dataset.i];toSel=f;compTarget=f.venueId?{venueId:f.venueId}:null;$('toIn').value=f.name;$('toSug').innerHTML='';};});
+  $('favChips').innerHTML=list.map((f,i)=>'<button class="chip '+(f.k==='recent'?'':'w')+'" style="border:none;min-height:36px'+(f.k==='recent'?';background:var(--chip);color:var(--sub)':'')+'" data-i="'+i+'">'+ic[f.k]+esc(f.name)+'</button>').join('')
+    +'<button class="chip" id="addShowChip" style="border:none;min-height:36px;background:var(--chip);color:var(--acc)">+ Add show</button>';
+  $('favChips').querySelectorAll('button[data-i]').forEach(b=>{b.onclick=()=>{const f=list[+b.dataset.i];toSel=f;compTarget=f.venueId?{venueId:f.venueId}:null;$('toIn').value=f.name;$('toSug').innerHTML='';invalidateRoute();};});
   $('addShowChip').onclick=()=>{show('shows');$('newCompBtn').onclick();};
 }
 function addRecent(t){if(!t||t.venueId||t.name==='Home'||t.name==='My location')return;S.recents=[{name:t.name,lat:t.lat,lng:t.lng}].concat((S.recents||[]).filter(r=>r.name!==t.name)).slice(0,5);save();renderFavs();}
@@ -715,9 +732,9 @@ function drawRoutes(noFit){
   let h=(routes.late?'<div class="card small" style="margin-bottom:10px;border-color:#8a3b1e;color:#FFD2BC">To arrive by '+fmtClock(routes.arriveBy)+' you would already need to have left. If you go now, you arrive about '+fmtClock(new Date(Date.now()+routes[0].dur*1000))+'.</div>':'')+routes.map((r,i)=>{const crit=r.notices.some(n=>n.severity==='critical');
     return'<button class="rt'+(i===selIdx?' sel':'')+'" data-i="'+i+'"><div class="row"><span class="small" style="font-weight:700;letter-spacing:1px;color:'+(crit?'var(--bad)':'var(--acc)')+'">'+(crit?'RESTRICTION · TEST DRIVE ONLY':i===0?'LORRY ROUTE · FASTEST':'LORRY ROUTE · ALTERNATIVE')+'</span><span class="small mut">'+fmtDist(r.len)+'</span></div>'
     +'<div class="row" style="justify-content:flex-start;gap:8px;align-items:baseline;margin-top:4px"><span class="big">'+fmtDur(r.dur)+'</span>'+timeLine(r)+'</div><div class="chips">'+noticeChips(r)+'</div></button>';}).join('');
-  if(carSum){const d=Math.round((s.dur-carSum.d)/60);h+='<div class="card small" style="margin-bottom:10px"><div class="row"><b style="color:#C9D1DB">Car route · '+fmtDur(carSum.d)+'</b><span style="color:#FF8F66;font-weight:700;font-size:12px">'+(routes.avoids&&routes.avoids.length?'NOT SAFE FOR YOUR LORRY':'NOT CHECKED FOR LORRIES')+'</span></div><div class="mut" style="margin-top:4px">'+(routes.avoids&&routes.avoids.length?'It has: '+esc(routes.avoids.join(' · '))+'. ':'')+(d>1?'The lorry route is '+d+' min longer to keep clear of restrictions on the car route.':'The lorry route takes about the same time as the car route.')+'</div></div>';}
+  if(carSum){const d=Math.round((s.dur-carSum.d)/60);h+='<div class="card small" style="margin-bottom:10px"><div class="row"><b style="color:var(--sub)">Car route · '+fmtDur(carSum.d)+'</b><span style="color:#FF8F66;font-weight:700;font-size:12px">'+(routes.avoids&&routes.avoids.length?'NOT SAFE FOR YOUR LORRY':'NOT CHECKED FOR LORRIES')+'</span></div><div class="mut" style="margin-top:4px">'+(routes.avoids&&routes.avoids.length?'It has: '+esc(routes.avoids.join(' · '))+'. ':'')+(d>1?'The lorry route is '+d+' min longer to keep clear of restrictions on the car route.':'The lorry route takes about the same time as the car route.')+'</div></div>';}
   const inc=(s.incidents||[]).slice().sort((a,b)=>(a.at??1e9)-(b.at??1e9));
-  if(inc.length)h+='<div class="card small" style="margin-bottom:10px"><b style="color:#C9D1DB">Traffic on this route</b>'+inc.slice(0,6).map(x=>'<div style="margin-top:8px"><span style="color:'+(x.closed||x.crit==='critical'?'var(--bad)':'var(--warn)')+';font-weight:700">'+esc(x.label)+'</span>'+(x.at!=null?' <span class="mut">· '+fmtDist(x.at*s.scale)+' from start</span>':'')+(x.text?'<div class="mut" style="margin-top:2px;line-height:1.4">'+esc(x.text)+'</div>':'')+'</div>').join('')+(inc.length>6?'<div class="mut" style="margin-top:8px">+'+(inc.length-6)+' more</div>':'')+'</div>';
+  if(inc.length)h+='<div class="card small" style="margin-bottom:10px"><b style="color:var(--sub)">Traffic on this route</b>'+inc.slice(0,6).map(x=>'<div style="margin-top:8px"><span style="color:'+(x.closed||x.crit==='critical'?'var(--bad)':'var(--warn)')+';font-weight:700">'+esc(x.label)+'</span>'+(x.at!=null?' <span class="mut">· '+fmtDist(x.at*s.scale)+' from start</span>':'')+(x.text?'<div class="mut" style="margin-top:2px;line-height:1.4">'+esc(x.text)+'</div>':'')+'</div>').join('')+(inc.length>6?'<div class="mut" style="margin-top:8px">+'+(inc.length-6)+' more</div>':'')+'</div>';
   else h+='<div class="small mut" style="margin:0 2px 10px">No roadworks, closures or accidents reported on this route right now.</div>';
   $('routes').innerHTML=h;
   $('routes').querySelectorAll('.rt').forEach(b=>b.onclick=()=>{selIdx=+b.dataset.i;drawRoutes();});
@@ -728,10 +745,10 @@ function drawRoutes(noFit){
 /* ---------- feed ---------- */
 function logA(kind,title,text){S.feed.unshift({k:kind,t:title,s:text||'',at:Date.now()});S.feed=S.feed.slice(0,60);save();if(typeof renderBadge==='function')renderBadge();}
 function renderFeed(){
-  const col={bad:['#3A1D12','#FF9F70','!'],warn:['#33291A','#FFC966','!'],info:['#172638','#7FB4FF','i'],ok:['#1E2E24','#7EE2A8','✓']};
-  $('feed').innerHTML=S.feed.length?S.feed.map(a=>{const c=col[a.k]||col.info;return'<div class="it"><span class="ic" style="background:'+c[0]+';color:'+c[1]+'">'+c[2]+'</span><div style="flex:1;min-width:0"><div class="row"><b style="font-size:14px">'+esc(a.t)+'</b><span class="small mut">'+fmtClock(new Date(a.at))+'</span></div><div class="small" style="color:#B4BDC9;line-height:1.4;margin-top:2px">'+esc(a.s)+'</div></div></div>';}).join(''):'<div class="hint">Alerts from your drives appear here.</div>';
+  const col={bad:['var(--badbg)','var(--bad)','!'],warn:['var(--warnbg)','var(--warn)','!'],info:['var(--info)','var(--infot)','i'],ok:['var(--okbg)','var(--ok)','✓']};
+  $('feed').innerHTML=S.feed.length?S.feed.map(a=>{const c=col[a.k]||col.info;return'<div class="it"><span class="ic" style="background:'+c[0]+';color:'+c[1]+'">'+c[2]+'</span><div style="flex:1;min-width:0"><div class="row"><b style="font-size:14px">'+esc(a.t)+'</b><span class="small mut">'+fmtClock(new Date(a.at))+'</span></div><div class="small" style="color:var(--sub);line-height:1.4;margin-top:2px">'+esc(a.s)+'</div></div></div>';}).join(''):'<div class="hint">Alerts from your drives appear here.</div>';
   const s=S.lastSummary;
-  $('summary').innerHTML=s?'<div class="card" style="margin-top:14px;background:#10261C;border-color:#1F5A3F"><b style="font-size:16px">'+(s.arrived?'Arrived':'Drive ended')+' · '+esc(s.to)+'</b><div class="grid2" style="margin-top:10px;grid-template-columns:repeat(3,minmax(0,1fr))"><div><div class="big" style="font-size:22px">'+fmtDur(s.secs)+'</div><div class="small" style="color:#A8C9B8">drive time</div></div><div><div class="big" style="font-size:22px">'+fmtDist(s.dist)+'</div><div class="small" style="color:#A8C9B8">driven</div></div><div><div class="big" style="font-size:22px">'+s.harsh+'</div><div class="small" style="color:#A8C9B8">harsh brakes</div></div></div><div class="small" style="color:#CFE8DD;margin-top:8px">'+s.reroutes+' reroute'+(s.reroutes===1?'':'s')+'. Harsh brakes are estimated from GPS speed.</div></div>':'';
+  $('summary').innerHTML=s?'<div class="card" style="margin-top:14px;background:var(--sumbg);border-color:#1F5A3F"><b style="font-size:16px">'+(s.arrived?'Arrived':'Drive ended')+' · '+esc(s.to)+'</b><div class="grid2" style="margin-top:10px;grid-template-columns:repeat(3,minmax(0,1fr))"><div><div class="big" style="font-size:22px">'+fmtDur(s.secs)+'</div><div class="small" style="color:var(--okm)">drive time</div></div><div><div class="big" style="font-size:22px">'+fmtDist(s.dist)+'</div><div class="small" style="color:var(--okm)">driven</div></div><div><div class="big" style="font-size:22px">'+s.harsh+'</div><div class="small" style="color:var(--okm)">harsh brakes</div></div></div><div class="small" style="color:#CFE8DD;margin-top:8px">'+s.reroutes+' reroute'+(s.reroutes===1?'':'s')+'. Harsh brakes are estimated from GPS speed.</div></div>':'';
 }
 
 /* ---------- voice ---------- */
@@ -794,7 +811,7 @@ function startDrive(sim){
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&N&&'wakeLock'in navigator)navigator.wakeLock.request('screen').then(w=>wake=w).catch(()=>{});});
 function renderChips(){
-  const c=[];if(S.truck.horses>0&&S.prefs.smooth)c.push('<span class="chip" style="background:#1B2230;color:#C9D1DB">'+S.truck.horses+' horse'+(S.truck.horses>1?'s':'')+' · smooth mode</span>');
+  const c=[];if(S.truck.horses>0&&S.prefs.smooth)c.push('<span class="chip" style="background:var(--chip);color:var(--sub)">'+S.truck.horses+' horse'+(S.truck.horses>1?'s':'')+' · smooth mode</span>');
   if(N&&N.sim)c.push('<span class="chip w">Test drive</span>');
   if(N&&N.gps==='lost')c.push('<span class="chip b">GPS lost · guidance paused</span>');
   else if(N&&N.gps==='weak')c.push('<span class="chip w">Weak GPS ±'+Math.round(N.acc||0)+' m</span>');
@@ -837,6 +854,11 @@ function onPos(pos){
   else if(onRoad){const r=N.r,i=Math.min(m.idx,r.coords.length-2);hd=bearing(r.coords[i],r.coords[i+1]);}
   if(hd!=null){let d=((hd-N.heading+540)%360)-180;N.heading=(N.heading+d*0.6+360)%360;}
   placeCar();gpsState();
+  if(N.suspended){
+    if(N.suspended.reason==='off'){N.backCount=onRoad?(N.backCount||0)+1:0;if(N.backCount>=3){N.suspended=null;N.degraded=null;N.backCount=0;speak('Back on route.');logA('info','Back on route','Guidance resumed');}}
+    else if(N.suspended.until!=null&&N.along>N.suspended.until+50){N.suspended=null;N.degraded=null;speak('Guidance resumed.');}
+    else if(now-N.lastReroute>20000&&!N.sim){reroute(p,N.suspended.reason==='closed'?'closed':undefined);}
+  }
   if(N.offCount>=3&&now-N.lastReroute>20000&&!N.sim){reroute(p);}
   update();
 }
@@ -856,15 +878,30 @@ async function reroute(p,why){
   try{const rs=await getRoutes(p,[N.to.lat,N.to.lng],null,true,N.profile);
     if(!N||N.id!==sid)return;
     const r=rs.find(x=>!x.critical);
-    if(!r){N.degraded='No restriction-free route found';showAlert('bad','No lorry route found from here','Every route HERE found has a restriction for your lorry. Stop when safe and check the road signs.',60000);speak('Warning. No lorry route found from here. Stop when it is safe.');logA('bad','Reroute refused','All routes found had a restriction');renderChips();return;}
-    N.r=r;N.idx=0;N.along=0;N.reroutes++;N.degraded=null;r.actions.forEach(a=>a.said={});
+    if(!r){N.suspended={reason:why?'closed':'off',until:why&&N.closedAt?N.closedAt:null};N.degraded='No restriction-free route found';showAlert('bad','No lorry route found from here','Every route HERE found has a restriction for your lorry. Stop when safe and check the road signs.',60000);speak('Warning. No lorry route found from here. Stop when it is safe.');logA('bad','Reroute refused','All routes found had a restriction');renderChips();return;}
+    N.r=r;N.idx=0;N.along=0;N.reroutes++;N.degraded=null;N.suspended=null;r.actions.forEach(a=>a.said={});setTimeout(()=>{if(N)update();},0);
     dRoute.setLatLngs(r.coords);N.incidents=(r.incidents||[]).filter(x=>x.at!=null);logA('info','Rerouted','New lorry route · '+fmtDur(r.dur)+' left');renderChips();
-  }catch(e){if(!N||N.id!==sid)return;N.degraded='Reroute failed · follow road signs';showAlert('bad','Reroute failed',e.message+' It will try again shortly.',30000);logA('bad','Reroute failed',e.message);N.lastReroute=Date.now()-10000;renderChips();}
+  }catch(e){if(!N||N.id!==sid)return;N.suspended={reason:why?'closed':'off',until:why&&N.closedAt?N.closedAt:null};N.degraded='Reroute failed · follow road signs';showAlert('bad','Reroute failed',e.message+' It will try again shortly.',30000);logA('bad','Reroute failed',e.message);N.lastReroute=Date.now()-10000;renderChips();}
   finally{if(N&&N.id===sid)N.rerouting=false;}
 }
 function curSpan(){const s=N.r.spans;let cur=null;for(const x of s){if(x.offset<=N.idx)cur=x;else break;}return cur;}
+/* UK national limits for goods vehicles over 7.5 t maximum laden weight (gov.uk/speed-limits):
+   England & Wales: single 50, dual 60, motorway 60.  Scotland: single 40, dual 50, motorway 60.
+   Signed lower limits always apply. Road type comes from HERE street attributes when available. */
+function inScotland(p){if(!p)return false;const[la,lo]=p;if(la<54.6)return false;if(la>55.82)return true;return la>54.98+(lo+3.07)*((55.81-54.98)/(3.07-2.03));}
+function vehicleLimit(road,sp,pos){
+  const pf=(N&&N.profile)||profileNow();if(!(pf.gross>7500))return road;
+  const at=(sp&&sp.streetAttributes)||[];const mway=at.includes('motorway');const dual=mway||at.includes('dividedRoad')||at.includes('controlledAccess');
+  const sc=inScotland(pos);let cap;
+  if(mway)cap=60;else if(dual)cap=sc?50:60;else if(at.length)cap=sc?40:50;
+  else cap=road>=70?(sc?50:60):(sc?40:50);  // no road type: 70 roads are dual/motorway, 60 roads single
+  return Math.min(road,cap);
+}
 function update(){
   if(!N)return;const r=N.r,along=N.along;
+  if(N.suspended){
+    $('nDist').textContent='Off route';$('nIns').textContent=N.suspended.reason==='closed'?'Road closed ahead · finding a lorry route · follow road signs':'Finding a lorry route · follow road signs';
+    $('arrow').innerHTML='';$('nThen').style.display='none';$('eta').textContent='--:--';$('rem').textContent='';layoutDrive();renderChips();return;}
   if(!r.actions.length){$('nIns').textContent='Follow the route';return;}
   const next=r.actions.find(a=>a.at>along+8&&a.action!=='depart')||r.actions[r.actions.length-1];
   const ni=r.actions.indexOf(next),after=r.actions[ni+1];
@@ -878,9 +915,10 @@ function update(){
   const sp=curSpan();
   const roadName=sp&&((sp.routeNumbers&&sp.routeNumbers[0]&&sp.routeNumbers[0].value)||(sp.names&&sp.names[0]&&sp.names[0].value));
   $('road').textContent=(roadName?roadName+' · ':'')+'To '+N.to.name;
-  const lim=sp&&sp.speedLimit?Math.round(mph(sp.speedLimit)/5)*5:null;
-  const sg=$('spdSign');if(lim){sg.style.display='flex';sg.textContent=lim;$('spdLbl').style.display='block';}else{sg.style.display='none';$('spdLbl').style.display='none';}
-  const cur=Math.round(mph(N.spd||0));$('spdCur').textContent=cur+' mph';$('spdCur').style.color=lim&&cur>lim+2?'#FF9A9A':'#C9D1DB';
+  const road=sp&&sp.speedLimit?Math.round(mph(sp.speedLimit)/5)*5:null;
+  const lim=road?vehicleLimit(road,sp,N.shown||N.last):null;
+  const sg=$('spdSign');if(lim){sg.style.display='flex';sg.textContent=lim;$('spdLbl').style.display='block';$('spdLbl').textContent=lim<road?'YOUR LIMIT · road '+road:'ROAD LIMIT';}else{sg.style.display='none';$('spdLbl').style.display='none';}
+  const cur=Math.round(mph(N.spd||0));$('spdCur').textContent=cur+' mph';$('spdCur').style.color=lim&&cur>lim+2?'var(--badt)':'var(--sub)';
   // voice prompts
   const gap=next.at-((r.actions[ni-1]||{at:0}).at);const nowTh=Math.max(60,(N.spd||10)*6);
   if(next.action!=='arrive'||dist>40){
@@ -902,7 +940,7 @@ function update(){
   if(S.prefs.traffic&&N.incidents)for(const x of N.incidents.slice().sort((p,q)=>p.at-q.at)){if(x.said||x.at==null)continue;const dd=(x.at-along)*r.scale;if(dd<-50){x.said=1;continue;}
     if(dd<3200&&(x.closed||x.crit==='critical'||x.crit==='major'||/Roadworks|Lane closed|Accident|Road closed|Broken-down/.test(x.label))){x.said=1;
       const t=x.label+' ahead in '+fmtDist(dd);showAlert(x.closed||x.crit==='critical'?'bad':'warn',t,x.text,15000);speak(x.label+' ahead in '+sayDist(dd)+'.');logA(x.closed?'bad':'warn',x.label,(x.text||'')+' ('+fmtDist(dd)+' ahead)');
-      if(x.closed&&!N.sim&&N.last&&Date.now()-N.lastReroute>20000){reroute(N.last,'closed');}break;}}
+      if(x.closed&&!N.sim&&N.last&&Date.now()-N.lastReroute>20000){N.closedAt=x.at;reroute(N.last,'closed');}break;}}
   // venue notes
   const ven=N.comp&&N.comp.venueId&&S.venues.find(v=>v.id===N.comp.venueId);
   if(ven&&ven.notes&&!N.noteShown&&remM<1600){N.noteShown=true;showAlert('warn','Venue note · '+ven.name,ven.notes,20000);speak('Venue note. '+ven.notes);logA('info','Venue note',ven.notes);}
@@ -921,6 +959,14 @@ function endDrive(arrived){
   $('drive').classList.remove('on');$('alertbox').style.display='none';
   clearPlan();show(arrived?'alerts':'plan');if(!arrived)toast('Route cancelled',2500);
 }
+function invalidateRoute(){
+  if(!routes.length||N)return;
+  routes=[];selIdx=0;carSum=null;delete S.plan;save();
+  if(pmap){pLayers.forEach(l=>pmap.removeLayer(l));}pLayers=[];
+  $('routes').innerHTML='';['startBtn','simBtn','favBtn','clearBtn'].forEach(id=>$(id).style.display='none');
+  $('v-plan').classList.remove('hasRoute');document.documentElement.classList.remove('hasroute');renderSum();updateReady();$('savedNote').style.display='none';
+  $('planErr').textContent='Trip changed. Tap Find lorry route to plan it again.';
+}
 function clearPlan(){
   routes=[];selIdx=0;compTarget=null;carSum=null;toSel=null;fromSel=null;S.last=null;save();
   if(pmap){pLayers.forEach(l=>pmap.removeLayer(l));}pLayers=[];
@@ -936,7 +982,7 @@ const PREFS2=[['traffic','Live traffic on the map and traffic alerts'],['voice',
 function togHtml(list){return list.map(([k,t])=>'<button class="tog" data-k="'+k+'" aria-pressed="'+!!S.prefs[k]+'"><span>'+t+'</span><span class="sw"><i></i></span></button>').join('');}
 function loadTruck(){
   const t=S.truck;$('tH').value=t.h??'';$('tW').value=t.w??'';$('tL').value=t.l??'';$('tA').value=t.axles;$('tG').value=t.gross;$('tE').value=t.empty??'';$('tHW').value=t.horseKg||550;
-  $('apiKey').value=S.apiKey;$('mapStyle').value=S.mapStyle;$('welH').value=S.welfareH;
+  $('apiKey').value=S.apiKey;$('mapStyle').value=S.mapStyle;$('welH').value=S.welfareH;renderHorses();renderThemeSeg();
   $('prefs').innerHTML=togHtml(PREFS);$('prefs2').innerHTML=togHtml(PREFS2);
   document.querySelectorAll('.tog').forEach(b=>b.onclick=()=>{const k=b.dataset.k;S.prefs[k]=!S.prefs[k];b.setAttribute('aria-pressed',S.prefs[k]);save();});
 }
@@ -944,8 +990,8 @@ function weightKnown(){const t=S.truck;return t.empty>0||(t.curManual&&t.cur>0);
 function weightTxt(short){const t=S.truck,g=(t.gross/1000).toFixed(0);
   if(!weightKnown())return 'max '+g+' t';
   return ((t.cur||t.gross)/1000).toFixed(1)+(short?' t':'/'+g+' t');}
-function resetTrip(){const t=S.truck;t.horses=0;t.extras=0;t.curManual=false;t.cur=t.empty>0?Math.round(t.empty):Math.round(t.gross);save();}
-function truckLine(){const t=S.truck;$('truckLine').innerHTML=truckReady()?esc(t.h.toFixed(2)+' m · '+weightTxt(true)+(t.horses?' · '+t.horses+' horse'+(t.horses>1?'s':''):''))+' <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>':'Set up truck ›';
+function resetTrip(){const t=S.truck;t.horses=0;t.aboard=[];t.extras=0;t.curManual=false;t.cur=t.empty>0?Math.round(t.empty):Math.round(t.gross);save();}
+function truckLine(){const t=S.truck;$('truckLine').innerHTML=truckReady()?esc(t.h.toFixed(2)+' m · '+weightTxt(true)+(t.horses?' · '+(named()&&t.aboard&&t.aboard.length&&t.aboard.length<=2?aboardNames(t.aboard).join(' & '):t.horses+' horse'+(t.horses>1?'s':'')):''))+' <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>':'Set up truck ›';
   const rb=$('readyBar');if(rb)updateReady();if(typeof renderTruckCard==='function'&&$('truckCard'))renderTruckCard();}
 
 $('saveTruck').onclick=()=>{
@@ -964,8 +1010,12 @@ $('saveTruck').onclick=()=>{
 
 
 /* ---------- per-trip load ---------- */
-let lsManual=false,lsHorses=0;
-function estWeight(h,x){const t=S.truck;if(!(t.empty>0))return null;return Math.round(t.empty+h*(t.horseKg||550)+x);}
+let lsManual=false,lsHorses=0,lsAboard=[];
+function pickHtml(ab,pref){return S.horses.map(x=>'<button class="chip" data-hid="'+x.id+'" aria-pressed="'+ab.includes(x.id)+'" style="border:1.5px solid '+(ab.includes(x.id)?'var(--acc)':'var(--line)')+';min-height:40px;background:'+(ab.includes(x.id)?'var(--acc)':'var(--in)')+';color:'+(ab.includes(x.id)?'#0E1116':'var(--txt)')+';font-weight:'+(ab.includes(x.id)?'700':'500')+'">'+(ab.includes(x.id)?'✓ ':'')+esc(x.name)+' · '+x.kg+' kg</button>').join('');}
+function named(){return (S.horses||[]).length>0;}
+function horseMass(h,ab){const t=S.truck;if(named()&&ab)return ab.reduce((a,id)=>{const x=S.horses.find(z=>z.id===id);return a+(x?x.kg:0);},0);return h*(t.horseKg||550);}
+function aboardNames(ab){return (ab||[]).map(id=>(S.horses.find(z=>z.id===id)||{}).name).filter(Boolean);}
+function estWeight(h,x,ab){const t=S.truck;if(!(t.empty>0))return null;return Math.round(t.empty+horseMass(h,ab)+x);}
 function loadProblem(w){const t=S.truck;
   if(isNaN(w)||w<=0)return 'Enter today\'s weight.';
   if(w>t.gross)return 'Over your max gross weight by '+Math.round(w-t.gross)+' kg. Take some load off, or check the numbers. You can\'t confirm an overloaded trip.';
@@ -973,34 +1023,39 @@ function loadProblem(w){const t=S.truck;
   if(w<1000)return 'That weight looks too low. Check the number.';
   return null;}
 function lsRefresh(){
-  const t=S.truck,x=Math.max(0,parseFloat($('lsExtra').value)||0);$('hCount').textContent=lsHorses;
+  const t=S.truck,x=Math.max(0,parseFloat($('lsExtra').value)||0);
+  const nm=named();$('lsPickBox').style.display=nm?'block':'none';$('lsCountBox').style.display=nm?'none':'flex';
+  if(nm){lsAboard=lsAboard.filter(id=>S.horses.some(z=>z.id===id));lsHorses=lsAboard.length;$('lsPick').innerHTML=pickHtml(lsAboard);
+    $('lsPick').querySelectorAll('button').forEach(b=>b.onclick=()=>{const id=b.dataset.hid;lsAboard=lsAboard.includes(id)?lsAboard.filter(z=>z!==id):lsAboard.concat(id);lsManual=false;lsRefresh();});
+    $('lsPickKg').textContent=lsHorses?lsHorses+' horse'+(lsHorses>1?'s':'')+' · '+horseMass(0,lsAboard)+' kg':'Empty box';}
+  $('hCount').textContent=lsHorses;
   $('lsHorseKg').textContent=lsHorses?'about '+(lsHorses*(t.horseKg||550))+' kg':'Empty box';
-  const est=estWeight(lsHorses,x);
+  const est=estWeight(lsHorses,x,nm?lsAboard:null);
   if(!lsManual)$('lsWeight').value=est??t.gross;
   const w=parseFloat($('lsWeight').value),prob=loadProblem(w);
   $('lsWeightHint').innerHTML=(est==null?'Add the empty weight on the Truck tab and this is worked out for you. Until then it uses the full '+t.gross+' kg, which is the safe choice. '
     :(lsManual?'Weight entered by hand. ':'Estimate: empty '+t.empty+' kg + horses + load. '))
-    +(prob?'<span style="color:#FF9A9A;font-weight:700">'+esc(prob)+'</span>':(est!=null&&w>=t.gross*0.97?'<span style="color:var(--warn)">Close to your max gross weight of '+t.gross+' kg.</span>':''));
+    +(prob?'<span style="color:var(--badt);font-weight:700">'+esc(prob)+'</span>':(est!=null&&w>=t.gross*0.97?'<span style="color:var(--warn)">Close to your max gross weight of '+t.gross+' kg.</span>':''));
   $('lsOk').disabled=!!prob;$('lsOk').style.opacity=prob?'.45':'1';
   $('lsDims').textContent=t.h.toFixed(2)+' m high · '+t.w.toFixed(2)+' m wide · '+t.l.toFixed(1)+' m long · '+t.axles+' axles · max '+t.gross+' kg';
   $('lsSmooth').textContent=lsHorses&&S.prefs.smooth?'Smooth mode is on for this trip. You will get early warnings for sharp bends and roundabouts.':'';
 }
 function confirmLoad(dest,okText){
   return new Promise(res=>{
-    const t=S.truck;lsHorses=t.horses||0;lsManual=!!(t.curManual&&t.cur);
+    const t=S.truck;lsHorses=t.horses||0;lsAboard=(t.aboard||[]).slice();lsManual=!!(t.curManual&&t.cur);
     $('lsTo').textContent=dest?'To '+dest:'';$('lsExtra').value=t.extras??300;$('lsOk').textContent=okText||'Confirm and find route';
     if(lsManual)$('lsWeight').value=t.cur;
     lsRefresh();$('loadSheet').style.display='flex';
     const done=ok=>{if(ok&&loadProblem(Math.round(parseFloat($('lsWeight').value))))return;$('loadSheet').style.display='none';
       if(ok){const x=Math.max(0,parseFloat($('lsExtra').value)||0),w=Math.round(parseFloat($('lsWeight').value));
-        t.horses=lsHorses;if(lsHorses)t.lastLoaded=lsHorses;t.extras=x;t.cur=w;t.curManual=lsManual;save();truckLine();if(routes.length)drawRoutes(true);}
+        t.horses=lsHorses;t.aboard=named()?lsAboard.slice():[];if(lsHorses){t.lastLoaded=lsHorses;if(named())t.lastAboard=lsAboard.slice();}t.extras=x;t.cur=w;t.curManual=lsManual;save();truckLine();if(routes.length)drawRoutes(true);}
       res(ok);};
     $('lsOk').onclick=()=>{if(!$('lsOk').disabled)done(true);};$('lsCancel').onclick=()=>done(false);
     $('lsEditTruck').onclick=()=>{done(false);show('truck');};
   });
 }
-$('lsEmpty').onclick=()=>{lsHorses=0;$('lsExtra').value=100;lsManual=false;lsRefresh();};
-$('lsLoaded').onclick=()=>{lsHorses=Math.max(1,S.truck.lastLoaded||2);$('lsExtra').value=300;lsManual=false;lsRefresh();};
+$('lsEmpty').onclick=()=>{lsHorses=0;lsAboard=[];$('lsExtra').value=100;lsManual=false;lsRefresh();};
+$('lsLoaded').onclick=()=>{lsHorses=Math.max(1,S.truck.lastLoaded||2);if(named()){lsAboard=(S.truck.lastAboard||[]).filter(id=>S.horses.some(z=>z.id===id));if(!lsAboard.length)lsAboard=S.horses.map(z=>z.id);}$('lsExtra').value=300;lsManual=false;lsRefresh();};
 $('hMinus').onclick=()=>{lsHorses=Math.max(0,lsHorses-1);lsManual=false;lsRefresh();};
 $('hPlus').onclick=()=>{lsHorses=Math.min(9,lsHorses+1);lsManual=false;lsRefresh();};
 $('lsExtra').oninput=()=>{lsManual=false;lsRefresh();};
@@ -1041,12 +1096,13 @@ $('calcBtn').onclick=async()=>{
     let [driveMin,usedLast]=pick(out),leave=new Date(arriveBy-(driveMin+c.buf)*60e3);
     // second pass with traffic expected at the real leave time
     if(leave>new Date()){try{out=(await getRoutes(from,[d.lat,d.lng],leave.toISOString(),false))[0];[driveMin,usedLast]=pick(out);leave=new Date(arriveBy-(driveMin+c.buf)*60e3);}catch(e){}}
+    if(out.critical)throw new Error('The route there has a restriction for your lorry, so this leave time can\'t be used. Check the venue\'s lorry directions or plan the trip on the Plan tab.');
     const bv=$('cBack').value;let backAt=null;if(bv){backAt=new Date(c.date+'T'+bv);if(backAt<new Date())backAt=null;}c.backTime=bv||null;
     let back=null;try{back=(await getRoutes([d.lat,d.lng],from,backAt?backAt.toISOString():null,false))[0];}catch(e){}
     calc=Object.assign(c,{leaveAt:leave.toISOString(),outMin:Math.round(out.dur/60),backMin:back?Math.round(back.dur/60):null});
-    $('compResult').innerHTML='<div style="background:#0E1116;border:1px solid var(--line);border-radius:12px;padding:12px"><div class="small mut">Leave '+(S.home?'home':'here')+' by</div><div class="leave">'+fmtClock(leave)+'</div><div class="small" style="color:#C9D1DB">'+dayStr(leave)+' · arrive by '+fmtClock(arriveBy)+' · class '+fmtClock(classAt)+'</div>'
+    $('compResult').innerHTML='<div style="background:var(--in);border:1px solid var(--line);border-radius:12px;padding:12px"><div class="small mut">Leave '+(S.home?'home':'here')+' by</div><div class="leave">'+fmtClock(leave)+'</div><div class="small" style="color:var(--sub)">'+dayStr(leave)+' · arrive by '+fmtClock(arriveBy)+' · class '+fmtClock(classAt)+'</div>'
       +(usedLast?'<div class="small" style="color:var(--warn);margin-top:6px">Your last drive here took '+formVenue.lastDriveMin+' min, so that\'s used instead of the '+Math.round(out.dur/60)+' min estimate.</div>':'')
-      +(leave<new Date()?'<div class="small" style="color:#FF9A9A;margin-top:6px">That time has already passed.</div>':'')
+      +(leave<new Date()?'<div class="small" style="color:var(--badt);margin-top:6px">That time has already passed.</div>':'')
       +routeLine('There',out)+(back?routeLine('Home'+(bv?' (leaving '+bv+')':''),back):'<div class="small mut" style="margin-top:8px">Couldn\'t check the route home.</div>')+'</div>';
     $('saveComp').style.display='flex';
   }catch(e){$('compErr').textContent=e.message;}
@@ -1078,7 +1134,7 @@ function renderShows(){
   $('compList').innerHTML=up.length?up.map(c=>{const v=S.venues.find(x=>x.id===c.venueId)||{name:'?'};const cl=classDate(c);
     return '<div class="card" style="margin-bottom:10px"><div class="row"><b style="font-size:16px">'+esc(v.name)+'</b><span class="small mut">'+dayStr(cl)+'</span></div>'
     +'<div class="row" style="justify-content:flex-start;gap:10px;align-items:baseline;margin-top:6px"><span class="leave" style="font-size:28px">'+fmtClock(new Date(c.leaveAt))+'</span><span class="small mut">leave · class '+esc(c.time)+'</span></div>'
-    +'<div class="small" style="color:#C9D1DB">'+c.outMin+' min there'+(c.backMin?' · '+c.backMin+' min home':'')+'</div>'
+    +'<div class="small" style="color:var(--sub)">'+c.outMin+' min there'+(c.backMin?' · '+c.backMin+' min home':'')+'</div>'
     +'<div class="chips" style="margin-top:10px"><button class="lb" data-a="go" data-id="'+c.id+'">Drive there</button><button class="lb" data-a="home" data-id="'+c.id+'">Drive home</button><button class="lb" data-a="cal" data-id="'+c.id+'">Add to calendar</button><button class="lb d" data-a="del" data-id="'+c.id+'">Delete</button></div></div>';}).join(''):'<div class="hint" style="margin-bottom:10px">No competitions planned yet.</div>';
   $('compList').querySelectorAll('button').forEach(b=>b.onclick=()=>{const c=S.comps.find(x=>x.id===b.dataset.id);if(!c)return;const v=S.venues.find(x=>x.id===c.venueId);
     if(b.dataset.a==='go')goDrive(c,false);else if(b.dataset.a==='home')goDrive(c,true);
@@ -1140,9 +1196,12 @@ function applyLayout(){
 if(landMQ){if(landMQ.addEventListener)landMQ.addEventListener('change',applyLayout);else landMQ.addListener(applyLayout);}
 window.addEventListener('orientationchange',()=>setTimeout(applyLayout,200));
 /* trip details card (landscape) */
-function tripEstimate(){const t=S.truck;const est=estWeight(t.horses||0,t.extras??300);return est==null?t.gross:est;}
+function tripEstimate(){const t=S.truck;const est=estWeight(t.horses||0,t.extras??300,named()?(t.aboard||[]):null);return est==null?t.gross:est;}
 function renderTrip(){
   if(!$('tripCard'))return;const t=S.truck;
+  const nm=named();$('tripPick').style.display=nm?'flex':'none';$('tripCount').style.display=nm?'none':'flex';
+  if(nm){t.aboard=(t.aboard||[]).filter(id=>S.horses.some(z=>z.id===id));t.horses=t.aboard.length;$('tripPick').innerHTML=pickHtml(t.aboard);
+    $('tripPick').querySelectorAll('button').forEach(b=>b.onclick=()=>{const id=b.dataset.hid;t.aboard=t.aboard.includes(id)?t.aboard.filter(z=>z!==id):t.aboard.concat(id);t.horses=t.aboard.length;if(t.horses){t.lastLoaded=t.horses;t.lastAboard=t.aboard.slice();}t.curManual=false;save();renderTrip();truckLine();if(routes.length)drawRoutes(true);});}
   $('tripH').textContent=t.horses||0;if(document.activeElement!==$('tripLoad'))$('tripLoad').value=t.extras??300;
   if(!isLand()){renderTruckCard();return;}
   if(!t.curManual||!t.cur)t.cur=tripEstimate();
@@ -1150,16 +1209,16 @@ function renderTrip(){
   $('tripW').innerHTML=weightKnown()?'Total weight '+(t.curManual?'(entered)':'(est.)')+' <b>'+(w/1000).toFixed(2).replace(/0$/,'')+' t</b> / '+(t.gross/1000).toFixed(1)+' t':'Weight: using your <b>'+(t.gross/1000).toFixed(1)+' t</b> max · add the empty weight on the Truck tab';
   $('tripPct').textContent=weightKnown()?pct+'%':'';
   const bar=$('tripBar');bar.style.width=(weightKnown()?Math.min(100,pct):100)+'%';bar.style.background=!weightKnown()?'#3A4352':prob&&w>t.gross?'#E5484D':pct>=97?'#FFB020':'#3DD68C';
-  $('tripMsg').innerHTML=prob?'<span style="color:#FF9A9A;font-weight:700">'+esc(prob)+'</span>':'';
-  $('tripState').textContent=(t.horses?t.horses+' horse'+(t.horses>1?'s':''):'Empty box');
+  $('tripMsg').innerHTML=prob?'<span style="color:var(--badt);font-weight:700">'+esc(prob)+'</span>':'';
+  $('tripState').textContent=(t.horses?(nm?aboardNames(t.aboard).join(', '):t.horses+' horse'+(t.horses>1?'s':'')):'Empty box');
   renderTruckCard();
 }
 function renderTruckCard(){
   const c=$('truckCard');if(!c)return;const t=S.truck;
   if(!truckReady()){c.innerHTML='<b style="color:var(--acc)">Set up your truck ›</b>';return;}
   const ok=!loadProblem(t.cur||t.gross);
-  c.innerHTML='<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#C9D1DB" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 17V7a2 2 0 0 1 2-2h11v12"/><path d="M15 9h4l3 4v4h-2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/><path d="M9 17h6"/></svg>'
-    +'<span style="min-width:0"><b style="display:block;font-size:13px">Horsebox ('+(t.horses?'loaded':'empty')+')</b><span style="color:#C9D1DB;font-size:12px;white-space:nowrap">'+t.h.toFixed(2)+' m high · '+weightTxt()+'</span></span>'
+  c.innerHTML='<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="color:var(--sub)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 17V7a2 2 0 0 1 2-2h11v12"/><path d="M15 9h4l3 4v4h-2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/><path d="M9 17h6"/></svg>'
+    +'<span style="min-width:0"><b style="display:block;font-size:13px">Horsebox ('+(t.horses?'loaded':'empty')+')</b><span style="color:var(--sub);font-size:12px;white-space:nowrap">'+t.h.toFixed(2)+' m high · '+weightTxt()+'</span></span>'
     +'<span aria-hidden="true" style="width:22px;height:22px;border-radius:11px;background:'+(ok?'#1E7A4C':'#8A2B2B')+';color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0">'+(ok?'✓':'!')+'</span>';
 }
 $('tripMinus').onclick=()=>{S.truck.horses=Math.max(0,(S.truck.horses||0)-1);S.truck.curManual=false;save();renderTrip();truckLine();if(routes.length)drawRoutes(true);};
@@ -1167,7 +1226,7 @@ $('tripPlus').onclick=()=>{S.truck.horses=Math.min(9,(S.truck.horses||0)+1);S.tr
 $('tripLoad').oninput=()=>{const v=parseFloat($('tripLoad').value);S.truck.extras=isNaN(v)?0:Math.max(0,v);S.truck.curManual=false;save();renderTrip();truckLine();};
 $('truckCard').onclick=async()=>{if(!truckReady()){show('truck');return;}await confirmLoad(null,'Save for this trip');renderTrip();truckLine();};
 /* fastest / shortest */
-function setRMode(m){S.prefs.rmode=m;save();$('rmFast').setAttribute('aria-pressed',m!=='short');$('rmShort').setAttribute('aria-pressed',m==='short');}
+function setRMode(m){if(S.prefs.rmode&&S.prefs.rmode!==m)invalidateRoute();S.prefs.rmode=m;save();$('rmFast').setAttribute('aria-pressed',m!=='short');$('rmShort').setAttribute('aria-pressed',m==='short');}
 $('rmFast').onclick=()=>setRMode('fast');$('rmShort').onclick=()=>setRMode('short');setRMode(S.prefs.rmode||'fast');
 /* map buttons */
 $('zIn').onclick=()=>{initPmap();pmap.zoomIn();};$('zOut').onclick=()=>{initPmap();pmap.zoomOut();};
@@ -1180,12 +1239,12 @@ function hazardsOf(r){const out=[];
 function renderSum(){
   const b=$('sumBar');if(!b)return;const r=routes[selIdx];if(!r){b.innerHTML='';return;}
   const why=canDrive(r),hz=hazardsOf(r);
-  const status=r.critical?'<span style="color:#FF9F70;font-weight:700">Restriction for your lorry · test drive only</span>'
-    :'<span style="color:#7EE2A8;font-weight:700">✓ Lorry route</span>'+(routes.avoids&&routes.avoids.length?' <span class="small" style="color:#C9D1DB">· Avoids: '+esc(routes.avoids.join(' · '))+'</span>':' <span class="small mut">· checked for your lorry</span>');
-  b.innerHTML='<div class="row" style="justify-content:flex-start;gap:14px;flex-wrap:wrap"><span><b style="font-size:19px;color:#7EE2A8">'+fmtDur(r.dur)+'</b> <span style="color:#C9D1DB">'+fmtDist(r.len)+'</span></span><span style="flex:1;min-width:180px">'+status+'</span></div>'
+  const status=r.critical?'<span style="color:var(--bad);font-weight:700">Restriction for your lorry · test drive only</span>'
+    :'<span style="color:var(--ok);font-weight:700">✓ Lorry route</span>'+(routes.avoids&&routes.avoids.length?' <span class="small" style="color:var(--sub)">· Avoids: '+esc(routes.avoids.join(' · '))+'</span>':' <span class="small mut">· checked for your lorry</span>');
+  b.innerHTML='<div class="row" style="justify-content:flex-start;gap:14px;flex-wrap:wrap"><span><b style="font-size:19px;color:var(--ok)">'+fmtDur(r.dur)+'</b> <span style="color:var(--sub)">'+fmtDist(r.len)+'</span></span><span style="flex:1;min-width:180px">'+status+'</span></div>'
     +'<div class="sb-acts"><button id="sbDet">Turns</button><button id="sbHz">Hazards ('+hz.length+')</button><button id="sbSave">Save</button><button class="go" id="sbGo"'+(why?' style="opacity:.55"':'')+'>'+(why?(r.critical?'Can\'t drive':'Plan again'):'Start drive')+'</button></div>';
   $('sbDet').onclick=()=>openList('Route details',r.actions.map((a,i)=>{const nx=r.actions[i+1];return '<div class="row" style="border-bottom:1px solid var(--line2);padding:10px 0;align-items:flex-start;gap:12px"><span>'+esc(shortIns(a))+'</span><span class="small mut" style="white-space:nowrap">'+(nx?fmtDist((nx.at-a.at)*r.scale):'')+'</span></div>';}).join(''));
-  $('sbHz').onclick=()=>openList('Hazards on this route',hz.length?hz.map(h=>'<div style="border-bottom:1px solid var(--line2);padding:10px 0"><b style="color:'+(h.bad?'#FF9F70':'#FFC966')+'">'+esc(h.t)+'</b><div class="small mut" style="margin-top:2px;line-height:1.4">'+esc(h.d)+'</div></div>').join('')+(routes.avoids&&routes.avoids.length?'<div class="small mut" style="margin-top:10px">The car route has: '+esc(routes.avoids.join(' · '))+'. This lorry route goes another way.</div>':''):'<div class="mut">Nothing reported on this route right now. Always follow road signs.</div>');
+  $('sbHz').onclick=()=>openList('Hazards on this route',hz.length?hz.map(h=>'<div style="border-bottom:1px solid var(--line2);padding:10px 0"><b style="color:'+(h.bad?'var(--bad)':'var(--warn)')+'">'+esc(h.t)+'</b><div class="small mut" style="margin-top:2px;line-height:1.4">'+esc(h.d)+'</div></div>').join('')+(routes.avoids&&routes.avoids.length?'<div class="small mut" style="margin-top:10px">The car route has: '+esc(routes.avoids.join(' · '))+'. This lorry route goes another way.</div>':''):'<div class="mut">Nothing reported on this route right now. Always follow road signs.</div>');
   $('sbSave').onclick=()=>{if(routes.to&&(routes.to.venueId||S.venues.some(v=>v.name===routes.to.name))){toast('Already saved as a venue',2000);return;}$('favBtn').onclick();};
   $('sbGo').onclick=()=>startDrive(false);
 }
@@ -1208,13 +1267,35 @@ function show(v){
   curView=v;document.documentElement.classList.toggle('planv',v==='plan');updateReady();if(v==='alerts'){S.alertsSeen=Date.now();save();}renderBadge();
 }
 let curView='plan';
+/* ---------- horses ---------- */
+function renderHorses(){const L=S.horses||[];
+  $('horseList').innerHTML=L.length?L.map(x=>'<div class="row card" style="padding:10px 12px;margin-top:6px"><span><b>'+esc(x.name)+'</b> <span class="mut small">'+x.kg+' kg</span></span><button class="lb" data-del="'+x.id+'" aria-label="Remove '+esc(x.name)+'">Remove</button></div>').join(''):'<div class="small mut">No horses added yet. Until you add them, trips use the average horse weight above.</div>';
+  $('horseList').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const x=S.horses.find(z=>z.id===b.dataset.del);if(!x||!confirm('Remove '+x.name+'?'))return;S.horses=S.horses.filter(z=>z!==x);const t=S.truck;t.aboard=(t.aboard||[]).filter(id=>id!==x.id);t.horses=named()?t.aboard.length:t.horses;t.curManual=false;save();renderHorses();truckLine();renderTrip();if(routes.length&&!N)drawRoutes(true);});}
+$('hAdd').onclick=()=>{const n=$('hName').value.trim(),kg=parseFloat($('hKg').value);
+  if(!n){toast('Type the horse\'s name.');return;}if(isNaN(kg)||kg<100||kg>1200){toast('Horse weight must be 100–1200 kg.');return;}
+  S.horses=S.horses||[];if(S.horses.some(z=>z.name.toLowerCase()===n.toLowerCase())){toast(n+' is already on the list.');return;}
+  S.horses.push({id:'h'+Date.now().toString(36),name:n,kg:Math.round(kg)});save();$('hName').value='';$('hKg').value='';renderHorses();toast(n+' added',1500);};
+/* ---------- day / night ---------- */
+function sunElev(d,lat,lng){const rad=Math.PI/180,J=d/864e5+2440587.5-2451545,M=(357.5291+0.98560028*J)*rad,C=(1.9148*Math.sin(M)+0.02*Math.sin(2*M)+0.0003*Math.sin(3*M))*rad,Lm=M+C+(102.9372*rad)+Math.PI,dec=Math.asin(Math.sin(Lm)*Math.sin(23.44*rad));
+  const T=J/36525,L0=(280.46646+36000.76983*T)%360,ra=Math.atan2(Math.cos(23.44*rad)*Math.sin(Lm),Math.cos(Lm))/rad,gmst=(280.46061837+360.98564736629*J)%360,H=(gmst+lng-ra)*rad;
+  return Math.asin(Math.sin(lat*rad)*Math.sin(dec)+Math.cos(lat*rad)*Math.cos(dec)*Math.cos(H))/rad;}
+function autoDay(){const p=(N&&N.last)||here||[50.62,-3.41];return sunElev(Date.now(),p[0],p[1])>-3;}
+function isDay(){const m=S.prefs.theme||'auto';return m==='day'||(m==='auto'&&autoDay());}
+let themeNow=null;
+function applyTheme(first){const d=isDay();if(d===themeNow)return;themeNow=d;document.documentElement.classList.toggle('day',d);
+  const mc=document.querySelector('meta[name=theme-color]');if(mc)mc.content=d?'#F3F0EA':'#0E1116';
+  if(!first)[typeof pmap!=='undefined'?pmap:null,typeof dmap!=='undefined'?dmap:null].forEach(m=>{if(m&&m._hbTiles)swapTiles(m,m._hbTiles);});
+  if($('themeNote'))renderThemeSeg();}
+function renderThemeSeg(){const m=S.prefs.theme||'auto';$('themeSeg').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===m));
+  $('themeNote').textContent=m==='auto'?'Changes by itself at sunrise and sunset. Now: '+(isDay()?'day':'night')+'.':'';}
+$('themeSeg').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.prefs.theme=b.dataset.t;save();themeNow=null;applyTheme(false);renderThemeSeg();});
 function updateReady(){const rb=$('readyBar');if(!rb)return;const on=routes.length&&!N&&curView!=='plan';rb.classList.toggle('on',!!on);
   if(on){const r=routes[selIdx]||routes[0];$('readyTxt').textContent=(routes.to?routes.to.name:'')+' · '+fmtDur(r.dur);}}
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>show(b.dataset.v));
 
 /* ---------- wire up ---------- */
-bindSuggest($('fromIn'),$('fromSug'),v=>fromSel=v);
-bindSuggest($('toIn'),$('toSug'),v=>{toSel=v;compTarget=null;});
+bindSuggest($('fromIn'),$('fromSug'),v=>{fromSel=v;invalidateRoute();});
+bindSuggest($('toIn'),$('toSug'),v=>{toSel=v;compTarget=null;invalidateRoute();});
 $('routeBtn').onclick=planRoute;
 $('startBtn').onclick=()=>startDrive(false);
 $('simBtn').onclick=()=>startDrive(true);
@@ -1222,26 +1303,26 @@ $('favBtn').onclick=()=>{if(!routes.to)return;const v={id:uid(),name:routes.to.n
 $('endBtn').onclick=()=>endDrive(false);
 let timeMode='leave';
 function setTimeMode(m){timeMode=m;$('modeLeave').setAttribute('aria-pressed',m==='leave');$('modeArrive').setAttribute('aria-pressed',m==='arrive');
-  $('modeLeave').style.cssText+=';color:'+(m==='leave'?'#0E1116':'var(--txt)')+';background:'+(m==='leave'?'var(--acc)':'#0E1116');
-  $('modeArrive').style.cssText+=';color:'+(m==='arrive'?'#0E1116':'var(--txt)')+';background:'+(m==='arrive'?'var(--acc)':'#0E1116');}
+  $('modeLeave').style.cssText+=';color:'+(m==='leave'?'#0E1116':'var(--txt)')+';background:'+(m==='leave'?'var(--acc)':'var(--in)');
+  $('modeArrive').style.cssText+=';color:'+(m==='arrive'?'#0E1116':'var(--txt)')+';background:'+(m==='arrive'?'var(--acc)':'var(--in)');}
 $('modeLeave').onclick=()=>{setTimeMode('leave');updateTimeLbl();};$('modeArrive').onclick=()=>{setTimeMode('arrive');updateTimeLbl();};setTimeMode('leave');
 function updateTimeLbl(){const v=$('depIn').value;$('timeLbl').textContent=v?(timeMode==='arrive'?'Arrive by ':'Leave at ')+new Date(v).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'Depart now';$('timeBtn').style.color=v?'var(--acc)':'var(--txt)';}
 $('timeBtn').onclick=()=>{const o=$('timeBox').style.display==='none';$('timeBox').style.display=o?'flex':'none';$('timeBox').style.flexDirection='column';$('timeBox').style.gap='8px';$('timeBtn').setAttribute('aria-expanded',o);};
-$('depIn').onchange=updateTimeLbl;$('depIn').oninput=updateTimeLbl;
-$('timeNow').onclick=()=>{$('depIn').value='';setTimeMode('leave');updateTimeLbl();$('timeBox').style.display='none';$('timeBtn').setAttribute('aria-expanded','false');};
+$('depIn').onchange=()=>{updateTimeLbl();invalidateRoute();};$('depIn').oninput=updateTimeLbl;
+$('timeNow').onclick=()=>{invalidateRoute();$('depIn').value='';setTimeMode('leave');updateTimeLbl();$('timeBox').style.display='none';$('timeBtn').setAttribute('aria-expanded','false');};
 /* from: my location / pick on map, swap */
 $('fromPin').onclick=()=>{const b=$('fromPick');b.style.display=b.style.display==='none'?'flex':'none';};
-$('fromMe').onclick=()=>{fromSel=null;$('fromIn').value='';$('fromSug').innerHTML='';$('fromPick').style.display='none';toast('Starting from your current location',2000);};
+$('fromMe').onclick=()=>{fromSel=null;invalidateRoute();$('fromIn').value='';$('fromSug').innerHTML='';$('fromPick').style.display='none';toast('Starting from your current location',2000);};
 let fromMarker=null;
 $('fromMap').onclick=()=>{$('fromPick').style.display='none';initPmap();$('pmap').scrollIntoView({behavior:'smooth',block:'center'});toast('Tap the map where you are starting from',4000);
-  pmap.once('click',e=>{fromSel={name:'Pinned point',lat:e.latlng.lat,lng:e.latlng.lng};$('fromIn').value='Pinned point ('+e.latlng.lat.toFixed(4)+', '+e.latlng.lng.toFixed(4)+')';
+  pmap.once('click',e=>{fromSel={name:'Pinned point',lat:e.latlng.lat,lng:e.latlng.lng};invalidateRoute();$('fromIn').value='Pinned point ('+e.latlng.lat.toFixed(4)+', '+e.latlng.lng.toFixed(4)+')';
     if(fromMarker)pmap.removeLayer(fromMarker);fromMarker=L.circleMarker(e.latlng,{radius:8,color:'#F2F4F7',fillColor:'#7FB4FF',fillOpacity:1,weight:3}).addTo(pmap);toast('Start point set',1500);});};
 $('swapBtn').onclick=()=>{
   const f=fromSel||(here?{name:'My location',lat:here[0],lng:here[1]}:null),t=toSel;
   if(!t){toast('Choose a destination first',2000);return;}
   if(!f){toast('Waiting for your location — try again in a moment',2500);return;}
   toSel=f;fromSel=(t.name==='My location')?null:t;compTarget=null;
-  $('toIn').value=toSel.name;$('fromIn').value=fromSel?fromSel.name:'';$('toSug').innerHTML=$('fromSug').innerHTML='';};
+  $('toIn').value=toSel.name;$('fromIn').value=fromSel?fromSel.name:'';$('toSug').innerHTML=$('fromSug').innerHTML='';invalidateRoute();};
 $('truckLine').onclick=async()=>{if(!truckReady()){show('truck');return;}await confirmLoad(null,'Save for this trip');truckLine();};
 $('readyGo').onclick=()=>{if(routes.length)startDrive(false);};
 $('clearBtn').onclick=()=>{clearPlan();toast('Route cleared',2000);};
@@ -1274,6 +1355,7 @@ $('hazBtn').onclick=()=>{if(N&&N.last){logA('warn','Hazard logged',N.last[0].toF
 $('clearFeed').onclick=()=>{S.feed=[];S.lastSummary=null;save();renderFeed();};
 window.addEventListener('resize',()=>{if(N)layoutDrive();});
 
+applyTheme(true);setInterval(()=>applyTheme(false),5*60e3);
 if(!S.plan||Date.now()-S.plan.at>36*3600e3)resetTrip();applyLayout();truckLine();renderFavs();initPmap();restorePlan();updateTimeLbl();renderBadge();
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(!S.apiKey||!truckReady()){toast('Welcome. Add your HERE API key and truck size on the Truck tab.',6000);}
