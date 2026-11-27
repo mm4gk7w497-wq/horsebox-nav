@@ -276,6 +276,7 @@ textarea{background:var(--in);border:1px solid var(--line);border-radius:10px;pa
     <div class="field"><label for="tA">Axles</label><input id="tA" type="number" step="1" inputmode="numeric"></div>
     <div class="field"><label for="tG">Max gross weight (kg)</label><input id="tG" type="number" step="10" inputmode="numeric"></div>
     <div class="field"><label for="tE">Empty weight (kg)</label><input id="tE" type="number" step="10" inputmode="numeric" placeholder="From the plate or weighbridge"></div>
+    <div class="field"><label for="tLim">Speed limiter (mph, blank = none)</label><input id="tLim" type="number" step="1" inputmode="numeric"></div>
     <div class="field"><label for="tHW">Average horse (kg)</label><input id="tHW" type="number" step="10" inputmode="numeric"></div>
   </div>
   <div class="lbl">My horses</div>
@@ -388,7 +389,7 @@ textarea{background:var(--in);border:1px solid var(--line);border-radius:10px;pa
 /* ---------- storage ---------- */
 const KEY='hbnav.v1';
 const DEF={apiKey:'',mapStyle:'here',
-  truck:{h:null,w:null,l:null,axles:2,gross:12000,cur:12000,horses:0,empty:null,horseKg:550,extras:300},
+  truck:{h:null,w:null,l:null,axles:2,gross:12000,cur:12000,horses:0,empty:null,horseKg:550,extras:300,limiter:56},
   horses:[],
   prefs:{theme:'auto',turns:true,uturns:true,dirt:true,ferry:true,tunnel:false,motorway:false,voice:true,smooth:true,traffic:true,headUp:true},
   welfareH:3,favs:[],feed:[],last:null,venues:[],comps:[],home:null};
@@ -453,13 +454,13 @@ async function suggest(q,at,signal){
   return items;
 }
 function truckReady(){const t=S.truck;return t.h>0&&t.w>0&&t.l>0&&t.gross>0;}
-function profileNow(){const t=S.truck,p=S.prefs;return{h:t.h,w:t.w,l:t.l,axles:Math.round(t.axles||2),gross:Math.round(t.gross),cur:Math.round(t.cur||t.gross),horses:t.horses||0,
+function profileNow(){const t=S.truck,p=S.prefs;return{h:t.h,w:t.w,l:t.l,axles:Math.round(t.axles||2),gross:Math.round(t.gross),cur:Math.round(t.cur||t.gross),horses:t.horses||0,limiter:t.limiter>0?Math.round(t.limiter):null,
   turns:!!p.turns,uturns:!!p.uturns,dirt:!!p.dirt,ferry:!!p.ferry,tunnel:!!p.tunnel,motorway:!!p.motorway};}
-function profileKey(pr){pr=pr||profileNow();return [pr.h,pr.w,pr.l,pr.axles,pr.gross,pr.cur,pr.turns,pr.uturns,pr.dirt,pr.ferry,pr.tunnel,pr.motorway].join('|');}
+function profileKey(pr){pr=pr||profileNow();return [pr.h,pr.w,pr.l,pr.axles,pr.gross,pr.cur,pr.limiter||0,pr.turns,pr.uturns,pr.dirt,pr.ferry,pr.tunnel,pr.motorway].join('|');}
 function truckParams(full,pr){
   const t=pr||profileNow(),p=t,q=[];
   q.push('vehicle[height]='+Math.round(t.h*100),'vehicle[width]='+Math.round(t.w*100),'vehicle[length]='+Math.round(t.l*100),'vehicle[grossWeight]='+Math.round(t.gross),'vehicle[currentWeight]='+Math.round(t.cur),'vehicle[axleCount]='+Math.round(t.axles||2));
-  if(full)q.push('vehicle[type]=straightTruck');
+  if(full){q.push('vehicle[type]=straightTruck');if(t.limiter>0)q.push('vehicle[speedCap]='+Math.round(t.limiter*0.44704));}
   const av=[];if(p.turns)av.push('difficultTurns');if(p.uturns)av.push('uTurns');if(p.dirt)av.push('dirtRoad');if(p.ferry)av.push('ferry');if(p.tunnel)av.push('tunnel');if(p.motorway)av.push('controlledAccessHighway');
   if(av.length)q.push('avoid[features]='+av.join(','));
   return q;
@@ -917,7 +918,7 @@ function update(){
   $('road').textContent=(roadName?roadName+' · ':'')+'To '+N.to.name;
   const road=sp&&sp.speedLimit?Math.round(mph(sp.speedLimit)/5)*5:null;
   const lim=road?vehicleLimit(road,sp,N.shown||N.last):null;
-  const sg=$('spdSign');if(lim){sg.style.display='flex';sg.textContent=lim;$('spdLbl').style.display='block';$('spdLbl').textContent=lim<road?'YOUR LIMIT · road '+road:'ROAD LIMIT';}else{sg.style.display='none';$('spdLbl').style.display='none';}
+  const sg=$('spdSign');if(lim){sg.style.display='flex';sg.textContent=lim;$('spdLbl').style.display='block';const lm=((N.profile||profileNow()).limiter)||0;$('spdLbl').textContent=(lim<road?'YOUR LIMIT · road '+road:'ROAD LIMIT')+(lm&&lm<lim?' · limiter '+lm:'');}else{sg.style.display='none';$('spdLbl').style.display='none';}
   const cur=Math.round(mph(N.spd||0));$('spdCur').textContent=cur+' mph';$('spdCur').style.color=lim&&cur>lim+2?'var(--badt)':'var(--sub)';
   // voice prompts
   const gap=next.at-((r.actions[ni-1]||{at:0}).at);const nowTh=Math.max(60,(N.spd||10)*6);
@@ -981,7 +982,7 @@ const PREFS=[['turns','Avoid difficult turns'],['uturns','Avoid U-turns'],['dirt
 const PREFS2=[['traffic','Live traffic on the map and traffic alerts'],['voice','Spoken directions'],['smooth','Smooth mode warnings with horses on board']];
 function togHtml(list){return list.map(([k,t])=>'<button class="tog" data-k="'+k+'" aria-pressed="'+!!S.prefs[k]+'"><span>'+t+'</span><span class="sw"><i></i></span></button>').join('');}
 function loadTruck(){
-  const t=S.truck;$('tH').value=t.h??'';$('tW').value=t.w??'';$('tL').value=t.l??'';$('tA').value=t.axles;$('tG').value=t.gross;$('tE').value=t.empty??'';$('tHW').value=t.horseKg||550;
+  const t=S.truck;$('tH').value=t.h??'';$('tW').value=t.w??'';$('tL').value=t.l??'';$('tA').value=t.axles;$('tG').value=t.gross;$('tE').value=t.empty??'';$('tLim').value=t.limiter??'';$('tHW').value=t.horseKg||550;
   $('apiKey').value=S.apiKey;$('mapStyle').value=S.mapStyle;$('welH').value=S.welfareH;renderHorses();renderThemeSeg();
   $('prefs').innerHTML=togHtml(PREFS);$('prefs2').innerHTML=togHtml(PREFS2);
   document.querySelectorAll('.tog').forEach(b=>b.onclick=()=>{const k=b.dataset.k;S.prefs[k]=!S.prefs[k];b.setAttribute('aria-pressed',S.prefs[k]);save();});
@@ -996,10 +997,10 @@ function truckLine(){const t=S.truck;$('truckLine').innerHTML=truckReady()?esc(t
 
 $('saveTruck').onclick=()=>{
   const errs=[];const num=(id,min,max,label,opt)=>{const raw=$(id).value.trim();if(raw===''){if(!opt)errs.push(label+' is missing');return null;}const v=parseFloat(raw);if(isNaN(v)||v<min||v>max){errs.push(label+' must be '+min+'–'+max);return null;}return v;};
-  const h=num('tH',1.5,5,'Height (m)'),w=num('tW',1.5,3.5,'Width (m)'),l=num('tL',3,20,'Length (m)'),a=num('tA',2,6,'Axles'),g=num('tG',1000,44000,'Max gross weight (kg)'),e=num('tE',500,44000,'Empty weight (kg)',true),hw=num('tHW',100,1200,'Average horse (kg)',true);
+  const h=num('tH',1.5,5,'Height (m)'),w=num('tW',1.5,3.5,'Width (m)'),l=num('tL',3,20,'Length (m)'),a=num('tA',2,6,'Axles'),g=num('tG',1000,44000,'Max gross weight (kg)'),e=num('tE',500,44000,'Empty weight (kg)',true),hw=num('tHW',100,1200,'Average horse (kg)',true),lm=num('tLim',30,90,'Speed limiter (mph)',true);
   if(e!=null&&g!=null&&e>=g)errs.push('Empty weight must be less than max gross weight');
   if(errs.length){toast('Not saved: '+errs.join('. ')+'.',7000);return;}
-  S.truck=Object.assign(S.truck,{h,w,l,axles:Math.round(a),gross:g,empty:e,horseKg:hw||550});S.apiKey=$('apiKey').value.trim();S.mapStyle=$('mapStyle').value;
+  S.truck=Object.assign(S.truck,{h,w,l,axles:Math.round(a),gross:g,empty:e,horseKg:hw||550,limiter:lm});S.apiKey=$('apiKey').value.trim();S.mapStyle=$('mapStyle').value;
   const wh=parseFloat($('welH').value);S.welfareH=isNaN(wh)?3:Math.max(0,wh);
   save();truckLine();toast('Saved');
   [pmap,dmap].forEach(m=>{if(m&&m._hbTiles)swapTiles(m,m._hbTiles);});[pmap,dmap].forEach(m=>{if(m&&m._hbTraffic){m.removeLayer(m._hbTraffic);m._hbTraffic=null;}syncTraffic(m);});
