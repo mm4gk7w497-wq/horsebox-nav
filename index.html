@@ -300,6 +300,10 @@ textarea{background:var(--in);border:1px solid var(--line);border-radius:10px;pa
   <div class="lbl">Map and routing service</div>
   <div class="field"><label for="apiKey">HERE API key</label><input id="apiKey" type="password" autocomplete="off" placeholder="Paste your key"></div>
   <div class="hint">The key comes from a free HERE developer account (see the setup guide). It's stored only on this phone.</div>
+  <div class="lbl">HERE usage this month</div>
+  <div class="card" id="usageBox"></div>
+  <label class="row card" style="margin-top:8px;padding:12px 14px"><span><b>Keep it free</b><br><span class="small mut">Pause a HERE service when it reaches its free monthly amount</span></span><input type="checkbox" id="keepFree" style="width:24px;height:24px"></label>
+  <details style="margin-top:8px"><summary class="small mut" style="padding:6px 0">Free amounts (change to match your HERE Usage page)</summary><div id="usageLimits"></div></details>
   <div class="field" style="margin-top:10px"><label>Day or night look</label><div class="seg" id="themeSeg" style="margin-top:4px"><button data-t="auto">Auto</button><button data-t="day">Day</button><button data-t="night">Night</button></div><div class="small mut" id="themeNote" style="margin-top:6px"></div></div>
   <div class="field" style="margin-top:10px"><label for="mapStyle">Map</label><select id="mapStyle"><option value="here">HERE map</option><option value="osm">OpenStreetMap</option></select></div>
   <button class="btn" id="saveTruck" style="margin-top:16px">Save</button>
@@ -431,7 +435,26 @@ function fpDecode(str){
 }
 
 /* ---------- HERE API ---------- */
+/* ---------- HERE usage meter: counts this phone's requests per calendar month and keeps you inside the free allowance ---------- */
+const USVC=[['truck','Truck routing',5000],['car','Car routing',2500],['traffic','Traffic (incidents + traffic map)',5000],['search','Place search',5000],['tiles','HERE map tiles',5000]];
+function usageNow(){const m=new Date().toISOString().slice(0,7);let u=S.usage;if(!u||u.month!==m){if(u&&u.month)S.usageHist=[{month:u.month,c:u.c}].concat(S.usageHist||[]).slice(0,3);u=S.usage={month:m,c:{},warned:{}};}return u;}
+function usageLimit(k){const o=(S.usageLimits||{})[k];return o>0?o:USVC.find(x=>x[0]===k)[2];}
+function svcOf(url){if(url.includes('router.hereapi.com'))return url.includes('transportMode=car')?'car':'truck';if(url.includes('autosuggest'))return 'search';if(url.includes('traffic'))return 'traffic';if(url.includes('maps.hereapi.com'))return 'tiles';return null;}
+function overFree(k){return S.prefs.keepFree!==false&&(usageNow().c[k]||0)>=usageLimit(k);}
+let usageSaveT=null;
+function countUse(k,n){if(!k)return;const u=usageNow();u.c[k]=(u.c[k]||0)+(n||1);const used=u.c[k],lim=usageLimit(k);
+  if(used>=lim*0.8&&!u.warned[k+'80']){u.warned[k+'80']=1;const nm=USVC.find(x=>x[0]===k)[1];setTimeout(()=>toast(nm+': '+used+' of '+lim+' free this month. '+(S.prefs.keepFree!==false?'At the limit it will be paused to keep it free.':''),5000),0);}
+  if(used>=lim&&!u.warned[k+'100']){u.warned[k+'100']=1;freeLimitHit(k);}
+  clearTimeout(usageSaveT);usageSaveT=setTimeout(()=>{save();if(curView==='truck')renderUsage();},1500);}
+function freeLimitHit(k){if(S.prefs.keepFree===false)return;
+  if(k==='tiles'){S.mapStyle='osm';[pmap,dmap].forEach(m=>{if(m&&m._hbTiles)swapTiles(m,m._hbTiles);});toast('Free HERE map tiles used up this month. Switched to OpenStreetMap (free).',6000);}
+  else if(k==='traffic'){S.prefs.traffic=false;[pmap,dmap].forEach(syncTraffic);toast('Free traffic checks used up this month, so traffic is off until the 1st.',6000);}
+  else toast(USVC.find(x=>x[0]===k)[1]+': free allowance used up this month. It\'s paused until the 1st to keep it free.',6000);
+  save();}
 async function hereFetch(url,signal){
+  const k=svcOf(url);
+  if(k&&overFree(k)&&!(k==='truck'&&N))throw new Error(USVC.find(x=>x[0]===k)[1]+' has used its free allowance this month, so it\'s paused until the 1st to keep it free. You can change this on the Truck tab.');
+  countUse(k);
   const ctl=window.AbortController?new AbortController():null;let timedOut=false;
   const tm=setTimeout(()=>{timedOut=true;if(ctl)ctl.abort();},15000);
   if(signal&&ctl){if(signal.aborted)ctl.abort();else signal.addEventListener('abort',()=>ctl.abort());}
@@ -517,6 +540,7 @@ function canDrive(r){
   return null;
 }
 async function carSummary(from,to){
+  if(overFree('car'))return null;
   try{const j=await hereFetch('https://router.hereapi.com/v8/routes?origin='+from[0]+','+from[1]+'&destination='+to[0]+','+to[1]+'&transportMode=car&return=summary,polyline&apiKey='+encodeURIComponent(S.apiKey));
     const s=j.routes[0].sections.reduce((a,x)=>({d:a.d+x.summary.duration,l:a.l+x.summary.length}),{d:0,l:0});
     try{s.coords=[].concat(...j.routes[0].sections.map(x=>fpDecode(x.polyline)));}catch(e){}
@@ -527,6 +551,7 @@ async function carViolations(coords){
   if(!coords||coords.length<2)return[];
   const step=Math.ceil(coords.length/900),trace=coords.filter((_,i)=>i%step===0).map(c=>({lat:c[0],lng:c[1]}));
   const last=coords[coords.length-1];trace.push({lat:last[0],lng:last[1]});
+  if(overFree('truck'))return[];countUse('truck');
   const r=await fetch('https://router.hereapi.com/v8/import?transportMode=truck&return=summary&'+truckParams(false).join('&')+'&apiKey='+encodeURIComponent(S.apiKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({trace})});
   if(!r.ok)return[];const j=await r.json();const out=new Set();
   const w=v=>{v=typeof v==='object'&&v?v.value:v;return v?(v/1000).toFixed(1).replace(/\.0$/,'')+' t':null;},m=v=>v?(v/100).toFixed(2).replace(/0$/,'')+' m':null;
@@ -600,6 +625,7 @@ function pickSmooth(rs){const ok=rs.filter(r=>!r.critical);if(ok.length<2)return
 function tileLayer(){
   if(S.mapStyle==='here'&&S.apiKey){
     const l=L.tileLayer('https://maps.hereapi.com/v3/base/mc/{z}/{x}/{y}/png8?style='+(isDay()?'explore.day':'explore.night')+'&size=512&apiKey='+encodeURIComponent(S.apiKey),{maxZoom:20,tileSize:512,zoomOffset:-1,attribution:'© HERE'});
+    l.on('tileloadstart',()=>countUse('tiles'));if(overFree('tiles')){S.mapStyle='osm';return tileLayer();}
     let errs=0;l.on('tileerror',()=>{if(++errs===6){toast('HERE map tiles failed, switching to OpenStreetMap.');S.mapStyle='osm';save();l._map&&swapTiles(l._map,l);}});
     return l;
   }
@@ -638,14 +664,15 @@ function normInc(x,offset){
 }
 function trafficUrl(){return 'https://traffic.maps.hereapi.com/v3/flow/mc/{z}/{x}/{y}/png?size=512&apiKey='+encodeURIComponent(S.apiKey);}
 function syncTraffic(m){
-  if(!m)return;const want=S.prefs.traffic&&!!S.apiKey;
-  if(want&&!m._hbTraffic){m._hbTraffic=L.tileLayer(trafficUrl(),{maxZoom:20,tileSize:512,zoomOffset:-1,zIndex:10,opacity:.95});m._hbTraffic.addTo(m);}
+  if(!m)return;if(S.prefs.traffic&&overFree('traffic')){S.prefs.traffic=false;}
+  const want=S.prefs.traffic&&!!S.apiKey;
+  if(want&&!m._hbTraffic){m._hbTraffic=L.tileLayer(trafficUrl(),{maxZoom:20,tileSize:512,zoomOffset:-1,zIndex:10,opacity:.95});m._hbTraffic.on('tileloadstart',()=>countUse('traffic'));m._hbTraffic.addTo(m);}
   else if(!want&&m._hbTraffic){m.removeLayer(m._hbTraffic);m._hbTraffic=null;}
   const tr=$('trafRound');if(tr){tr.style.borderColor=want?'#3DD68C':'var(--line)';tr.style.boxShadow=want?'0 0 0 2px rgba(61,214,140,.35)':'none';tr.setAttribute('aria-pressed',want);}
   const b=$('pTraffic');if(b){b.style.color=want?'var(--acc)':'var(--mut)';b.style.borderColor=want?'rgba(255,176,32,.6)':'#3A4352';$('pTrafTxt').textContent=want?'Traffic on':'Traffic off';$('pTrafDot').style.background=want?'#3DD68C':'#5B6573';}
 }
 function refreshTraffic(){[pmap,dmap].forEach(m=>{if(m&&m._hbTraffic)m._hbTraffic.setUrl(trafficUrl()+'&t='+Math.floor(Date.now()/180000));});}
-setInterval(()=>{if(document.visibilityState==='visible')refreshTraffic();},180000);
+setInterval(()=>{if(document.visibilityState==='visible'&&N&&!N.sim)refreshTraffic();},180000);
 function fpEncode(pts){
   const u=v=>{let s='';while(v>31){s+=FP[(v%32)|32];v=Math.floor(v/32);}return s+FP[v];};
   const sg=v=>u(v<0?-2*v-1:2*v);
@@ -669,7 +696,7 @@ async function checkIncidents(){
   }
 }
 async function checkFaster(){
-  if(!N||!N.last||N.sim||!S.prefs.traffic||N.rerouting)return;
+  if(!N||!N.last||N.sim||!S.prefs.traffic||N.rerouting||overFree('truck'))return;
   const sid=N.id,rev=N.r;
   const rs=await getRoutes(N.last,[N.to.lat,N.to.lng],null,false,N.profile);if(!N||N.id!==sid||N.r!==rev)return;const nr=rs[0];
   const remS=N.r.dur*(N.r.total?Math.max(0,N.r.total-N.along)/N.r.total:0),save=Math.round((remS-nr.dur)/60);
@@ -1027,7 +1054,7 @@ const PREFS2=[['traffic','Live traffic on the map and traffic alerts'],['voice',
 function togHtml(list){return list.map(([k,t])=>'<button class="tog" data-k="'+k+'" aria-pressed="'+!!S.prefs[k]+'"><span>'+t+'</span><span class="sw"><i></i></span></button>').join('');}
 function loadTruck(){
   const t=S.truck;$('tH').value=t.h??'';$('tW').value=t.w??'';$('tL').value=t.l??'';$('tA').value=t.axles;$('tG').value=t.gross;$('tE').value=t.empty??'';$('tLim').value=t.limiter??'';$('tHW').value=t.horseKg||550;
-  $('apiKey').value=S.apiKey;$('mapStyle').value=S.mapStyle;$('welH').value=S.welfareH;renderHorses();renderThemeSeg();
+  $('apiKey').value=S.apiKey;$('mapStyle').value=S.mapStyle;$('welH').value=S.welfareH;renderHorses();renderThemeSeg();renderUsage();
   $('prefs').innerHTML=togHtml(PREFS);$('prefs2').innerHTML=togHtml(PREFS2);
   document.querySelectorAll('.tog').forEach(b=>b.onclick=()=>{const k=b.dataset.k;S.prefs[k]=!S.prefs[k];b.setAttribute('aria-pressed',S.prefs[k]);save();});
 }
@@ -1314,6 +1341,15 @@ function show(v){
   curView=v;document.documentElement.classList.toggle('planv',v==='plan');updateReady();if(v==='alerts'){S.alertsSeen=Date.now();save();}renderBadge();
 }
 let curView='plan';
+function renderUsage(){const u=usageNow();const nx=new Date();nx.setUTCMonth(nx.getUTCMonth()+1,1);
+  $('usageBox').innerHTML=USVC.map(([k,nm])=>{const used=u.c[k]||0,lim=usageLimit(k),pc=Math.min(100,Math.round(used/lim*100));const col=pc>=100?'var(--bad)':pc>=80?'var(--warn)':'var(--ok)';
+    return '<div style="margin:6px 0 10px"><div class="row small"><span>'+nm+'</span><b>'+used.toLocaleString('en-GB')+' / '+lim.toLocaleString('en-GB')+'</b></div><div style="height:8px;border-radius:4px;background:var(--line2);margin-top:4px;overflow:hidden"><div style="height:100%;width:'+pc+'%;background:'+col+'"></div></div></div>';}).join('')
+    +'<div class="small mut">Counted on this phone only. Resets on '+nx.toLocaleDateString('en-GB',{day:'numeric',month:'long'})+'. Check the official numbers at platform.here.com → Usage.</div>'
+    +((S.usageHist||[]).length?'<div class="small mut" style="margin-top:6px">Last month: '+USVC.map(([k,nm])=>nm.split(' (')[0]+' '+((S.usageHist[0].c||{})[k]||0)).join(' · ')+'</div>':'');
+  $('keepFree').checked=S.prefs.keepFree!==false;
+  $('usageLimits').innerHTML=USVC.map(([k,nm,d])=>'<div class="field" style="margin-top:6px"><label for="ul_'+k+'">'+nm+' (default '+d.toLocaleString('en-GB')+')</label><input id="ul_'+k+'" type="number" inputmode="numeric" step="100" value="'+usageLimit(k)+'"></div>').join('');
+  USVC.forEach(([k])=>{$('ul_'+k).onchange=e=>{const v=parseInt(e.target.value);S.usageLimits=S.usageLimits||{};if(v>0)S.usageLimits[k]=v;else delete S.usageLimits[k];save();renderUsage();};});}
+$('keepFree').onchange=e=>{S.prefs.keepFree=e.target.checked;save();toast(e.target.checked?'HERE services pause at their free amount.':'Warning only: HERE may charge your card past the free amount.',3500);};
 /* ---------- horses ---------- */
 function renderHorses(){const L=S.horses||[];
   $('horseList').innerHTML=L.length?L.map(x=>'<div class="row card" style="padding:10px 12px;margin-top:6px"><span><b>'+esc(x.name)+'</b> <span class="mut small">'+x.kg+' kg</span></span><button class="lb" data-del="'+x.id+'" aria-label="Remove '+esc(x.name)+'">Remove</button></div>').join(''):'<div class="small mut">No horses added yet. Until you add them, trips use the average horse weight above.</div>';
