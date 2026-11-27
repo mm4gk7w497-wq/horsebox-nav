@@ -1,0 +1,25 @@
+name: Fuel prices
+on:
+  schedule:
+    - cron: '23 5-21/2 * * *'   # every 2 hours, 05:23-21:23 UTC
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: fuel
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download prices
+        env:
+          FUEL_FINDER_CLIENT_ID: ${{ secrets.FUEL_FINDER_CLIENT_ID }}
+          FUEL_FINDER_CLIENT_SECRET: ${{ secrets.FUEL_FINDER_CLIENT_SECRET }}
+        run: python3 tools/fuel_sync.py
+      - name: Publish to the fuel-data branch
+        run: |
+          mkdir /tmp/pub && mv fuel.json /tmp/pub/ && cd /tmp/pub
+          git init -q -b fuel-data && git config user.name fuel-bot && git config user.email fuel-bot@users.noreply.github.com
+          git add fuel.json && git commit -qm "Fuel prices $(date -u +%FT%TZ)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" fuel-data
