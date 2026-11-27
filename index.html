@@ -927,7 +927,7 @@ function clearPlan(){
   if(dmap&&dRoute){dmap.removeLayer(dRoute);dRoute=null;}
   $('routes').innerHTML='';$('planErr').textContent='';$('toIn').value='';$('fromIn').value='';$('depIn').value='';$('toSug').innerHTML='';$('fromSug').innerHTML='';
   ['startBtn','simBtn','favBtn','clearBtn'].forEach(id=>$(id).style.display='none');
-  delete S.plan;save();$('savedNote').style.display='none';updateTimeLbl();updateReady();$('v-plan').classList.remove('hasRoute');document.documentElement.classList.remove('hasroute');renderSum();
+  delete S.plan;resetTrip();save();$('savedNote').style.display='none';updateTimeLbl();updateReady();truckLine();if(typeof renderTrip==='function')renderTrip();$('v-plan').classList.remove('hasRoute');document.documentElement.classList.remove('hasroute');renderSum();
 }
 
 /* ---------- truck view ---------- */
@@ -940,7 +940,12 @@ function loadTruck(){
   $('prefs').innerHTML=togHtml(PREFS);$('prefs2').innerHTML=togHtml(PREFS2);
   document.querySelectorAll('.tog').forEach(b=>b.onclick=()=>{const k=b.dataset.k;S.prefs[k]=!S.prefs[k];b.setAttribute('aria-pressed',S.prefs[k]);save();});
 }
-function truckLine(){const t=S.truck;$('truckLine').innerHTML=truckReady()?esc(t.h.toFixed(2)+' m · '+((t.cur||t.gross)/1000).toFixed(1)+' t'+(t.horses?' · '+t.horses+' horse'+(t.horses>1?'s':''):''))+' <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>':'Set up truck ›';
+function weightKnown(){const t=S.truck;return t.empty>0||(t.curManual&&t.cur>0);}
+function weightTxt(short){const t=S.truck,g=(t.gross/1000).toFixed(0);
+  if(!weightKnown())return 'max '+g+' t';
+  return ((t.cur||t.gross)/1000).toFixed(1)+(short?' t':'/'+g+' t');}
+function resetTrip(){const t=S.truck;t.horses=0;t.extras=0;t.curManual=false;t.cur=t.empty>0?Math.round(t.empty):Math.round(t.gross);save();}
+function truckLine(){const t=S.truck;$('truckLine').innerHTML=truckReady()?esc(t.h.toFixed(2)+' m · '+weightTxt(true)+(t.horses?' · '+t.horses+' horse'+(t.horses>1?'s':''):''))+' <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>':'Set up truck ›';
   const rb=$('readyBar');if(rb)updateReady();if(typeof renderTruckCard==='function'&&$('truckCard'))renderTruckCard();}
 
 $('saveTruck').onclick=()=>{
@@ -1142,9 +1147,9 @@ function renderTrip(){
   if(!isLand()){renderTruckCard();return;}
   if(!t.curManual||!t.cur)t.cur=tripEstimate();
   const w=t.cur,prob=loadProblem(w),pct=Math.round(w/t.gross*100);
-  $('tripW').innerHTML='Total weight '+(t.curManual?'(entered)':(t.empty>0?'(est.)':'(max, add empty weight)'))+' <b>'+(w/1000).toFixed(2).replace(/0$/,'')+' t</b> / '+(t.gross/1000).toFixed(1)+' t';
-  $('tripPct').textContent=pct+'%';
-  const bar=$('tripBar');bar.style.width=Math.min(100,pct)+'%';bar.style.background=prob&&w>t.gross?'#E5484D':pct>=97?'#FFB020':'#3DD68C';
+  $('tripW').innerHTML=weightKnown()?'Total weight '+(t.curManual?'(entered)':'(est.)')+' <b>'+(w/1000).toFixed(2).replace(/0$/,'')+' t</b> / '+(t.gross/1000).toFixed(1)+' t':'Weight: using your <b>'+(t.gross/1000).toFixed(1)+' t</b> max · add the empty weight on the Truck tab';
+  $('tripPct').textContent=weightKnown()?pct+'%':'';
+  const bar=$('tripBar');bar.style.width=(weightKnown()?Math.min(100,pct):100)+'%';bar.style.background=!weightKnown()?'#3A4352':prob&&w>t.gross?'#E5484D':pct>=97?'#FFB020':'#3DD68C';
   $('tripMsg').innerHTML=prob?'<span style="color:#FF9A9A;font-weight:700">'+esc(prob)+'</span>':'';
   $('tripState').textContent=(t.horses?t.horses+' horse'+(t.horses>1?'s':''):'Empty box');
   renderTruckCard();
@@ -1154,7 +1159,7 @@ function renderTruckCard(){
   if(!truckReady()){c.innerHTML='<b style="color:var(--acc)">Set up your truck ›</b>';return;}
   const ok=!loadProblem(t.cur||t.gross);
   c.innerHTML='<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#C9D1DB" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 17V7a2 2 0 0 1 2-2h11v12"/><path d="M15 9h4l3 4v4h-2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/><path d="M9 17h6"/></svg>'
-    +'<span style="min-width:0"><b style="display:block;font-size:13px">Horsebox ('+(t.horses?'loaded':'empty')+')</b><span style="color:#C9D1DB;font-size:12px;white-space:nowrap">'+t.h.toFixed(2)+' m high · '+((t.cur||t.gross)/1000).toFixed(1)+'/'+(t.gross/1000).toFixed(0)+' t</span></span>'
+    +'<span style="min-width:0"><b style="display:block;font-size:13px">Horsebox ('+(t.horses?'loaded':'empty')+')</b><span style="color:#C9D1DB;font-size:12px;white-space:nowrap">'+t.h.toFixed(2)+' m high · '+weightTxt()+'</span></span>'
     +'<span aria-hidden="true" style="width:22px;height:22px;border-radius:11px;background:'+(ok?'#1E7A4C':'#8A2B2B')+';color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0">'+(ok?'✓':'!')+'</span>';
 }
 $('tripMinus').onclick=()=>{S.truck.horses=Math.max(0,(S.truck.horses||0)-1);S.truck.curManual=false;save();renderTrip();truckLine();if(routes.length)drawRoutes(true);};
@@ -1269,7 +1274,7 @@ $('hazBtn').onclick=()=>{if(N&&N.last){logA('warn','Hazard logged',N.last[0].toF
 $('clearFeed').onclick=()=>{S.feed=[];S.lastSummary=null;save();renderFeed();};
 window.addEventListener('resize',()=>{if(N)layoutDrive();});
 
-applyLayout();truckLine();renderFavs();initPmap();restorePlan();updateTimeLbl();renderBadge();
+if(!S.plan||Date.now()-S.plan.at>36*3600e3)resetTrip();applyLayout();truckLine();renderFavs();initPmap();restorePlan();updateTimeLbl();renderBadge();
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(!S.apiKey||!truckReady()){toast('Welcome. Add your HERE API key and truck size on the Truck tab.',6000);}
 </script>
