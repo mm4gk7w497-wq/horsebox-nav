@@ -2,6 +2,7 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
+<script>if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches))document.documentElement.classList.add("sa");</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -21,6 +22,8 @@ button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 h1{font-size:28px;margin:0;letter-spacing:-.3px}
 .app{position:fixed;inset:0;display:flex;flex-direction:column}
+html.sa,html.sa body{height:100vh;height:100lvh}
+html.sa .app,html.sa #drive{bottom:auto;height:100vh;height:100lvh}
 .view{flex:1;overflow-y:auto;padding:calc(var(--sat) + 16px) 18px 24px;display:none;-webkit-overflow-scrolling:touch}
 .view.on{display:block}
 .lbl{font-size:12px;letter-spacing:1.1px;color:var(--mut);font-weight:600;margin:18px 0 8px;text-transform:uppercase}
