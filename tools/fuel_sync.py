@@ -1,6 +1,9 @@
 """Pull UK Fuel Finder prices (gov.uk, free) and keep diesel for the South West.
 Writes fuel.json for the Horsebox Nav app. Needs FUEL_FINDER_CLIENT_ID / FUEL_FINDER_CLIENT_SECRET."""
-import json, os, sys, time, urllib.request, urllib.parse, datetime
+import json, os, sys, time, urllib.request, urllib.parse, urllib.error, datetime
+LOG = []
+def log(*a):
+    m = ' '.join(str(x) for x in a); LOG.append(m[:600]); print(m)
 BASE = 'https://www.fuel-finder.service.gov.uk/api/v1'
 BOX = (49.85, 51.75, -6.5, -1.6)  # Cornwall, Devon, Somerset, Dorset, Bristol area
 
@@ -19,6 +22,9 @@ def req(url, data=None, token=None):
             if e.code == 404: return []
             if e.code in (429, 500, 502, 503, 504) and attempt < 4: time.sleep(5 * (attempt + 1)); continue
             sys.exit(f'HTTP {e.code} for {url.split("?")[0]}: {body!r}')
+        except urllib.error.URLError as e:
+            if attempt < 4: time.sleep(5); continue
+            sys.exit(f'Network error for {url.split("?")[0]}: {e.reason}')
         except Exception as e:
             if attempt < 4: time.sleep(5); continue
             raise
@@ -27,6 +33,8 @@ def token():
     cid, sec = os.environ.get('FUEL_FINDER_CLIENT_ID'), os.environ.get('FUEL_FINDER_CLIENT_SECRET')
     if not cid or not sec: sys.exit('Missing FUEL_FINDER_CLIENT_ID / FUEL_FINDER_CLIENT_SECRET secrets')
     j = req(BASE + '/oauth/generate_access_token', {'grant_type': 'client_credentials', 'client_id': cid, 'client_secret': sec})
+    if not isinstance(j, dict) or 'access_token' not in j: sys.exit('Token reply without access_token, keys: ' + (', '.join(j.keys()) if isinstance(j, dict) else type(j).__name__))
+    log('token ok')
     return j['access_token']
 
 def batches(path, tok):
@@ -48,9 +56,9 @@ def main():
     tok = token()
     sites = {s['node_id']: s for s in batches('/pfs', tok)}
     prices = batches('/pfs/fuel-prices', tok)
-    print(f'{len(sites)} forecourts, {len(prices)} price records')
-    if sites: print('sample site keys:', sorted(next(iter(sites.values())).keys()))
-    if prices: print('sample price:', json.dumps(prices[0])[:400])
+    log(f'{len(sites)} forecourts, {len(prices)} price records')
+    if sites: log('sample site:', json.dumps(next(iter(sites.values())))[:500]); log('sample site keys:', sorted(next(iter(sites.values())).keys()))
+    if prices: log('sample price:', json.dumps(prices[0])[:400])
     out = []
     for p in prices:
         s = sites.get(p.get('node_id'))
@@ -74,9 +82,17 @@ def main():
                     'super': bool(s.get('is_supermarket_service_station')),
                     'hgv': any('hgv' in a.lower() or 'truck' in a.lower() or 'lorry' in a.lower() for a in am),
                     'diesel': fp})
-    print(f'{len(out)} South West forecourts with diesel prices')
+    log(f'{len(out)} South West forecourts with diesel prices')
     if not out: sys.exit('No stations kept - check field names in the log above')
     json.dump({'updated': datetime.datetime.utcnow().replace(microsecond=0).isoformat() + 'Z', 'source': 'Fuel Finder (gov.uk), Open Government Licence v3.0',
                'stations': out}, open('fuel.json', 'w'), separators=(',', ':'))
 
-if __name__ == '__main__': main()
+if __name__ == '__main__':
+    ok, err = True, None
+    try: main()
+    except SystemExit as e: ok, err = False, str(e.code)
+    except Exception as e: ok, err = False, f'{type(e).__name__}: {e}'
+    sec = os.environ.get('FUEL_FINDER_CLIENT_SECRET') or '\0'
+    clean = lambda t: (t or '').replace(sec, '***')
+    json.dump({'at': datetime.datetime.utcnow().isoformat() + 'Z', 'ok': ok, 'error': clean(err)[:800], 'log': [clean(l) for l in LOG]}, open('status.json', 'w'), indent=1)
+    if not ok: print('ERROR', clean(err)); sys.exit(1)
