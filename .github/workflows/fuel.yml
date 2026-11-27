@@ -1,7 +1,8 @@
 name: Fuel prices
 on:
-  schedule:
-    - cron: '23 5-21/2 * * *'   # every 2 hours, 05:23-21:23 UTC
+  # schedule paused: the Fuel Finder service refuses GitHub's (US) servers
+  # schedule:
+  #   - cron: '23 5-21/2 * * *'
   workflow_dispatch:
 permissions:
   contents: write
