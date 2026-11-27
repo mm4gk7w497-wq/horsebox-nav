@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en-GB">
+<html lang="en-GB" class="planv">
 <head>
 <meta charset="utf-8">
 <script>if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches))document.documentElement.classList.add("sa");</script>
@@ -76,11 +76,12 @@ html.land #v-plan h1{font-size:24px}
 html.land #truckLine{display:none}
 html.land #pmapWrap{position:fixed!important;top:0!important;bottom:0!important;right:0!important;left:calc(84px + 370px + env(safe-area-inset-left))!important;margin:0!important;z-index:1}
 html.land #pmap{height:100%!important;border-radius:0;border:none}
+html.land:not(.planv) #pmapWrap{display:none!important}
 html.land #pmapWrap .mapctl{top:56px}
 html.land #pMeBtn{bottom:auto!important;top:212px}
 html.land #startBtn,html.land #favBtn{display:none!important}
 html.land #v-plan.hasRoute #tripCard{display:none!important}
-html.land #v-plan:not(.hasRoute) #sumBar{display:none!important}
+html.land:not(.hasroute) #sumBar{display:none!important}
 html.land #readyBar{position:fixed;left:calc(84px + env(safe-area-inset-left));bottom:0;width:370px;z-index:700}
 html.land #dmap{left:calc(340px + env(safe-area-inset-left))}
 html.land .ban,html.land #alertbox{right:auto;width:320px;left:calc(10px + env(safe-area-inset-left))}
@@ -687,7 +688,7 @@ function drawRoutes(noFit){
   pLayers.push(L.circleMarker(s.coords[0],{radius:7,color:'#F2F4F7',fillColor:'#0E1116',fillOpacity:1,weight:3}).addTo(pmap));
   pLayers.push(L.circleMarker(s.coords[s.coords.length-1],{radius:8,color:'#FFB020',fillColor:'#FFB020',fillOpacity:1}).addTo(pmap));
   pmap.invalidateSize();if(!noFit)pmap.fitBounds(L.latLngBounds(s.coords),{padding:[20,20]});
-  savePlan();updateReady();$('v-plan').classList.add('hasRoute');
+  savePlan();updateReady();$('v-plan').classList.add('hasRoute');document.documentElement.classList.add('hasroute');
   (s.incidents||[]).forEach(x=>{if(x.offset==null)return;const c=s.coords[Math.min(x.offset,s.coords.length-1)];
     pLayers.push(L.marker(c,{icon:L.divIcon({className:'',html:'<div class="hz'+(x.closed||x.crit==='critical'?' b':'')+'">!</div>',iconSize:[26,26],iconAnchor:[13,13]}),title:x.label}).addTo(pmap).bindPopup(esc(x.label)+(x.text?'<br>'+esc(x.text):'')));});
   setTimeout(renderSum,0);
@@ -912,7 +913,7 @@ function clearPlan(){
   if(dmap&&dRoute){dmap.removeLayer(dRoute);dRoute=null;}
   $('routes').innerHTML='';$('planErr').textContent='';$('toIn').value='';$('fromIn').value='';$('depIn').value='';$('toSug').innerHTML='';$('fromSug').innerHTML='';
   ['startBtn','simBtn','favBtn','clearBtn'].forEach(id=>$(id).style.display='none');
-  delete S.plan;save();$('savedNote').style.display='none';updateTimeLbl();updateReady();$('v-plan').classList.remove('hasRoute');renderSum();
+  delete S.plan;save();$('savedNote').style.display='none';updateTimeLbl();updateReady();$('v-plan').classList.remove('hasRoute');document.documentElement.classList.remove('hasroute');renderSum();
 }
 
 /* ---------- truck view ---------- */
@@ -1110,6 +1111,10 @@ const landMQ=window.matchMedia?matchMedia('(orientation: landscape) and (min-wid
 function isLand(){return document.documentElement.classList.contains('land');}
 function applyLayout(){
   const on=!!(landMQ&&landMQ.matches);document.documentElement.classList.toggle('land',on);
+  // iPhone Safari clips fixed items inside a scrolling panel, so in landscape the map lives outside it
+  const w=$('pmapWrap'),app=document.querySelector('.app');
+  if(on&&w.parentNode!==app)app.appendChild(w);
+  else if(!on&&w.parentNode===app)$('v-plan').insertBefore(w,$('routes'));
   setTimeout(()=>{if(pmap)pmap.invalidateSize();if(dmap){dmap.invalidateSize();if(N)placeCar(true);}if(N)layoutDrive();},120);
   renderTrip();
 }
@@ -1181,7 +1186,7 @@ function show(v){
   if(v==='shows')renderShows();
   if(v==='plan'){renderFavs();syncTraffic(pmap);}
   if(v==='plan'&&pmap)setTimeout(()=>pmap.invalidateSize(),50);
-  curView=v;updateReady();if(v==='alerts'){S.alertsSeen=Date.now();save();}renderBadge();
+  curView=v;document.documentElement.classList.toggle('planv',v==='plan');updateReady();if(v==='alerts'){S.alertsSeen=Date.now();save();}renderBadge();
 }
 let curView='plan';
 function updateReady(){const rb=$('readyBar');if(!rb)return;const on=routes.length&&!N&&curView!=='plan';rb.classList.toggle('on',!!on);
