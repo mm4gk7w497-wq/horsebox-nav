@@ -189,7 +189,7 @@ textarea{background:var(--in);border:1px solid var(--line);border-radius:10px;pa
       <button class="lb" id="modeArrive" aria-pressed="false" style="min-height:36px">Arrive by</button>
       <button class="lb" id="timeNow" style="min-height:36px;margin-left:auto">Now</button></div>
       <input id="depIn" type="datetime-local" aria-label="Date and time"></div>
-    <div class="row"><span class="small mut">Route</span><div class="seg" role="group" aria-label="Route type"><button id="rmFast" aria-pressed="true">Fastest</button><button id="rmShort" aria-pressed="false">Shortest</button></div></div>
+    <div class="row"><span class="small mut">Route</span><div class="seg" role="group" aria-label="Route type"><button id="rmSmooth" aria-pressed="false">Smooth</button><button id="rmFast" aria-pressed="true">Fastest</button><button id="rmShort" aria-pressed="false">Shortest</button></div></div>
   </div>
 
   <div class="card landonly" id="tripCard" style="margin-top:10px">
@@ -471,15 +471,17 @@ async function getRoutes(from,to,dep,alts,pr){
   pr=pr||profileNow();const bad=validateProfile(pr);if(bad)throw new Error(bad);
   const base='https://router.hereapi.com/v8/routes?origin='+from[0]+','+from[1]+'&destination='+to[0]+','+to[1]+'&transportMode=truck&routingMode='+(S.prefs.rmode==='short'?'short':'fast')+'&apiKey='+encodeURIComponent(S.apiKey);
   const depQ=dep?'&departureTime='+encodeURIComponent(dep):'';
-  const fullSA='&return=polyline,summary,actions,instructions,incidents&spans=names,routeNumbers,speedLimit,incidents,streetAttributes&lang=en-GB&units=imperial'+(alts?'&alternatives=2':'')+'&'+truckParams(true,pr).join('&');
-  const full='&return=polyline,summary,actions,instructions,incidents&spans=names,routeNumbers,speedLimit,incidents&lang=en-GB&units=imperial'+(alts?'&alternatives=2':'')+'&'+truckParams(true,pr).join('&');
-  const mid='&return=polyline,summary,actions,instructions&spans=names,routeNumbers,speedLimit&lang=en-GB&units=imperial'+(alts?'&alternatives=2':'')+'&'+truckParams(true,pr).join('&');
-  const lite='&return=polyline,summary,actions,instructions&lang=en-GB'+(alts?'&alternatives=2':'')+'&'+truckParams(false,pr).join('&');
+  const sm=S.prefs.rmode==='smooth';if(sm)alts=3;const altQ=alts?'&alternatives='+(alts===3?3:2):'';
+  const fullSA='&return=polyline,summary,actions,instructions,incidents&spans=names,routeNumbers,speedLimit,incidents,streetAttributes&lang=en-GB&units=imperial'+altQ+'&'+truckParams(true,pr).join('&');
+  const full='&return=polyline,summary,actions,instructions,incidents&spans=names,routeNumbers,speedLimit,incidents&lang=en-GB&units=imperial'+altQ+'&'+truckParams(true,pr).join('&');
+  const mid='&return=polyline,summary,actions,instructions&spans=names,routeNumbers,speedLimit&lang=en-GB&units=imperial'+altQ+'&'+truckParams(true,pr).join('&');
+  const lite='&return=polyline,summary,actions,instructions&lang=en-GB'+altQ+'&'+truckParams(false,pr).join('&');
   let j;
   for(const q of[fullSA,full,mid,lite]){try{j=await hereFetch(base+depQ+q);break;}catch(e){if(e.status!==400||q===lite)throw e;}}
   if(!j.routes||!j.routes.length){const n=(j.notices||[]).map(x=>x.title).join(' ');throw new Error('No lorry route found. '+n);}
   const snap=Object.assign({},pr),key=profileKey(pr);
-  return j.routes.map(x=>{const r=parseRoute(x);r.profile=snap;r.profileKey=key;r.calcAt=Date.now();r.critical=r.notices.some(n=>n.severity==='critical');return r;});
+  const rs=j.routes.map(x=>{const r=parseRoute(x);r.profile=snap;r.profileKey=key;r.calcAt=Date.now();r.critical=r.notices.some(n=>n.severity==='critical');return r;});
+  return sm?pickSmooth(rs):rs;
 }
 /* ---------- safety rules ---------- */
 function validateProfile(pr){
@@ -555,8 +557,28 @@ function parseRoute(r){
   const scale=cum[cum.length-1]?len/cum[cum.length-1]:1;
   actions.forEach(a=>{a.at=cum[Math.min(a.offset,cum.length-1)];a.said={};});
   incs.forEach(x=>{x.at=x.offset!=null?cum[Math.min(x.offset,cum.length-1)]:null;});
-  return{coords,cum,total:cum[cum.length-1],len,dur,actions,spans,notices,scale,incidents:incs};
+  const out={coords,cum,total:cum[cum.length-1],len,dur,actions,spans,notices,scale,incidents:incs};out.comfort=comfortOf(out);return out;
 }
+/* Comfort for horses: fewer turns, roundabouts, slow-downs and sharp bends = less braking, cornering and stopping. */
+function comfortOf(r){
+  const C=r.coords,cum=r.cum,acts=r.actions;let turns=0,rbs=0,lastRb=-1e9;
+  for(const a of acts){const t=a.action||'';
+    if(t==='turn'||t==='uTurn')turns++;
+    else if(t.startsWith('roundabout')){if(a.at-lastRb>150)rbs++;lastRb=a.at;}}
+  let slows=0;for(let i=1;i<r.spans.length;i++){const a=r.spans[i-1].speedLimit,b=r.spans[i].speedLimit;if(a&&b&&a-b>=4.4)slows++;}
+  const near=d=>acts.some(a=>a.action!=='depart'&&a.action!=='arrive'&&a.action!=='continue'&&Math.abs(a.at-d)<70);
+  let bends=0,lastB=-1e9,i=0;const seg=40,pts=[];
+  for(let d=0;d<=r.total;d+=seg){while(i<cum.length-2&&cum[i+1]<d)i++;const f=cum[i+1]>cum[i]?(d-cum[i])/(cum[i+1]-cum[i]):0;pts.push([d,[C[i][0]+(C[i+1]?(C[i+1][0]-C[i][0])*f:0),C[i][1]+(C[i+1]?(C[i+1][1]-C[i][1])*f:0)]]);}
+  for(let k=1;k<pts.length-1;k++){const h1=bearing(pts[k-1][1],pts[k][1]),h2=bearing(pts[k][1],pts[k+1][1]);let dh=Math.abs(h2-h1);if(dh>180)dh=360-dh;
+    if(dh>35&&pts[k][0]-lastB>120&&!near(pts[k][0])){bends++;lastB=pts[k][0];}}
+  return{turns,rbs,slows,bends,score:turns*3+rbs*3+slows*2+bends};
+}
+function comfortTxt(c){const n=(v,w)=>v+' '+w+(v===1?'':'s');return c?n(c.turns,'turn')+' · '+n(c.rbs,'roundabout')+' · '+n(c.slows,'slow-down')+' · '+n(c.bends,'sharp bend'):'';}
+const SMOOTH_MAX=1.15; // accept up to 15% longer driving time for a smoother route
+function pickSmooth(rs){const ok=rs.filter(r=>!r.critical);if(ok.length<2)return rs;
+  const minD=Math.min(...ok.map(r=>r.dur));const cand=ok.filter(r=>r.dur<=minD*SMOOTH_MAX);
+  const best=cand.reduce((a,b)=>b.comfort.score<a.comfort.score||(b.comfort.score===a.comfort.score&&b.dur<a.dur)?b:a);
+  best.smooth=true;best.extraMin=Math.round((best.dur-minD)/60);return [best].concat(rs.filter(r=>r!==best));}
 
 /* ---------- maps ---------- */
 function tileLayer(){
@@ -731,8 +753,8 @@ function drawRoutes(noFit){
   const timeLine=r=>{if(routes.arriveBy&&!routes.late){const lv=new Date(routes.arriveBy-r.dur*1000);return '<span style="color:var(--acc);font-weight:700">leave '+fmtClock(lv)+'</span> <span class="mut">· arrive by '+fmtClock(routes.arriveBy)+'</span>';}
     return '<span class="mut">'+(routes.dep?'leave '+fmtClock(base)+' · ':'')+'arrive '+fmtClock(new Date(base.getTime()+r.dur*1000))+'</span>';};
   let h=(routes.late?'<div class="card small" style="margin-bottom:10px;border-color:#8a3b1e;color:#FFD2BC">To arrive by '+fmtClock(routes.arriveBy)+' you would already need to have left. If you go now, you arrive about '+fmtClock(new Date(Date.now()+routes[0].dur*1000))+'.</div>':'')+routes.map((r,i)=>{const crit=r.notices.some(n=>n.severity==='critical');
-    return'<button class="rt'+(i===selIdx?' sel':'')+'" data-i="'+i+'"><div class="row"><span class="small" style="font-weight:700;letter-spacing:1px;color:'+(crit?'var(--bad)':'var(--acc)')+'">'+(crit?'RESTRICTION · TEST DRIVE ONLY':i===0?'LORRY ROUTE · FASTEST':'LORRY ROUTE · ALTERNATIVE')+'</span><span class="small mut">'+fmtDist(r.len)+'</span></div>'
-    +'<div class="row" style="justify-content:flex-start;gap:8px;align-items:baseline;margin-top:4px"><span class="big">'+fmtDur(r.dur)+'</span>'+timeLine(r)+'</div><div class="chips">'+noticeChips(r)+'</div></button>';}).join('');
+    return'<button class="rt'+(i===selIdx?' sel':'')+'" data-i="'+i+'"><div class="row"><span class="small" style="font-weight:700;letter-spacing:1px;color:'+(crit?'var(--bad)':'var(--acc)')+'">'+(crit?'RESTRICTION · TEST DRIVE ONLY':i===0?(r.smooth?'LORRY ROUTE · SMOOTHEST':S.prefs.rmode==='short'?'LORRY ROUTE · SHORTEST':'LORRY ROUTE · FASTEST'):'LORRY ROUTE · ALTERNATIVE')+'</span><span class="small mut">'+fmtDist(r.len)+'</span></div>'
+    +'<div class="row" style="justify-content:flex-start;gap:8px;align-items:baseline;margin-top:4px"><span class="big">'+fmtDur(r.dur)+'</span>'+timeLine(r)+'</div>'+(r.comfort?'<div class="small" style="color:var(--sub);margin-top:4px">'+(r.smooth&&r.extraMin>0?'<b style="color:var(--ok)">+'+r.extraMin+' min for a smoother ride</b> · ':'')+esc(comfortTxt(r.comfort))+'</div>':'')+'<div class="chips">'+noticeChips(r)+'</div></button>';}).join('');
   if(carSum){const d=Math.round((s.dur-carSum.d)/60);h+='<div class="card small" style="margin-bottom:10px"><div class="row"><b style="color:var(--sub)">Car route · '+fmtDur(carSum.d)+'</b><span style="color:#FF8F66;font-weight:700;font-size:12px">'+(routes.avoids&&routes.avoids.length?'NOT SAFE FOR YOUR LORRY':'NOT CHECKED FOR LORRIES')+'</span></div><div class="mut" style="margin-top:4px">'+(routes.avoids&&routes.avoids.length?'It has: '+esc(routes.avoids.join(' · '))+'. ':'')+(d>1?'The lorry route is '+d+' min longer to keep clear of restrictions on the car route.':'The lorry route takes about the same time as the car route.')+'</div></div>';}
   const inc=(s.incidents||[]).slice().sort((a,b)=>(a.at??1e9)-(b.at??1e9));
   if(inc.length)h+='<div class="card small" style="margin-bottom:10px"><b style="color:var(--sub)">Traffic on this route</b>'+inc.slice(0,6).map(x=>'<div style="margin-top:8px"><span style="color:'+(x.closed||x.crit==='critical'?'var(--bad)':'var(--warn)')+';font-weight:700">'+esc(x.label)+'</span>'+(x.at!=null?' <span class="mut">· '+fmtDist(x.at*s.scale)+' from start</span>':'')+(x.text?'<div class="mut" style="margin-top:2px;line-height:1.4">'+esc(x.text)+'</div>':'')+'</div>').join('')+(inc.length>6?'<div class="mut" style="margin-top:8px">+'+(inc.length-6)+' more</div>':'')+'</div>';
@@ -1227,8 +1249,9 @@ $('tripPlus').onclick=()=>{S.truck.horses=Math.min(9,(S.truck.horses||0)+1);S.tr
 $('tripLoad').oninput=()=>{const v=parseFloat($('tripLoad').value);S.truck.extras=isNaN(v)?0:Math.max(0,v);S.truck.curManual=false;save();renderTrip();truckLine();};
 $('truckCard').onclick=async()=>{if(!truckReady()){show('truck');return;}await confirmLoad(null,'Save for this trip');renderTrip();truckLine();};
 /* fastest / shortest */
-function setRMode(m){if(S.prefs.rmode&&S.prefs.rmode!==m)invalidateRoute();S.prefs.rmode=m;save();$('rmFast').setAttribute('aria-pressed',m!=='short');$('rmShort').setAttribute('aria-pressed',m==='short');}
-$('rmFast').onclick=()=>setRMode('fast');$('rmShort').onclick=()=>setRMode('short');setRMode(S.prefs.rmode||'fast');
+function setRMode(m){if(S.prefs.rmode&&S.prefs.rmode!==m)invalidateRoute();S.prefs.rmode=m;save();$('rmSmooth').setAttribute('aria-pressed',m==='smooth');$('rmFast').setAttribute('aria-pressed',m==='fast');$('rmShort').setAttribute('aria-pressed',m==='short');}
+$('rmSmooth').onclick=()=>setRMode('smooth');$('rmFast').onclick=()=>setRMode('fast');$('rmShort').onclick=()=>setRMode('short');
+if(!S.prefs.rmV2){S.prefs.rmV2=1;S.prefs.rmode='smooth';save();}setRMode(S.prefs.rmode||'smooth');
 /* map buttons */
 $('zIn').onclick=()=>{initPmap();pmap.zoomIn();};$('zOut').onclick=()=>{initPmap();pmap.zoomOut();};
 $('layBtn').onclick=()=>{S.mapStyle=S.mapStyle==='here'?'osm':'here';save();[pmap,dmap].forEach(m=>{if(m&&m._hbTiles)swapTiles(m,m._hbTiles);});toast(S.mapStyle==='here'?'HERE map':'OpenStreetMap',1500);};
