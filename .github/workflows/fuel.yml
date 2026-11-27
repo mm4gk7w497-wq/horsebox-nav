@@ -14,8 +14,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Download prices
         env:
-          FUEL_FINDER_CLIENT_ID: ${{ secrets.FUEL_FINDER_CLIENT_ID || secrets.CLIENT }}
-          FUEL_FINDER_CLIENT_SECRET: ${{ secrets.FUEL_FINDER_CLIENT_SECRET || secrets.CLIENTSECRECT }}
+          FUEL_FINDER_CLIENT_ID: ${{ secrets.FUEL_FINDER_CLIENT_ID }}
+          FUEL_FINDER_CLIENT_SECRET: ${{ secrets.FUEL_FINDER_CLIENT_SECRET }}
         run: python3 tools/fuel_sync.py
       - name: Publish status for troubleshooting
         if: always()
