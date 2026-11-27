@@ -22,7 +22,7 @@ HERE provides the lorry routing, which checks height, width, length, weight and 
 ## 4. First run
 1. Open the **Truck** tab and enter the things that never change: your **real measured** height (to the highest point, roof vents included), width with mirrors out, length, axles, max gross weight, empty weight and average horse weight. Paste in your HERE key and tap **Save**.
    Each time you plan a trip, a **Confirm this trip** sheet asks for horses on board and extra load (tack, hay, water, people), works out today's weight, and routes with it.
-2. On **Plan**, type a venue or postcode, pick it from the list and tap **Find lorry-safe route**.
+2. On **Plan**, type a venue or postcode, pick it from the list and tap **Find lorry route**.
 3. Tap **Test drive (simulated)** at home first. It drives the route on screen with voice, so you can check everything works.
 
 ## Backup
