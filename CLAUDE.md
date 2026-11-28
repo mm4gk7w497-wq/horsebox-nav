@@ -1,0 +1,64 @@
+# CLAUDE.md — Horsebox Nav
+
+Shared development rules for Claude Code and ChatGPT working on Horsebox Nav, a lorry sat-nav web app for a 12-tonne horsebox (iPhone PWA, hosted on GitHub Pages).
+
+## Roles
+
+- **ChatGPT:** architecture, UX/UI audits, performance reviews, testing recommendations and code review.
+- **Claude Code:** implementation, debugging, automated tests and pull requests.
+- **Project owner:** final approval for major changes and releases.
+
+## Development rules
+
+1. Preserve existing working functionality.
+2. Prioritise safe routing for a 12-tonne horsebox, including vehicle restrictions and realistic journey times.
+3. Never treat missing routing restriction data as proof that a road is safe.
+4. Preserve offline navigation capabilities and the existing safety warnings.
+5. Keep the interface mobile-friendly, particularly on iPhone.
+6. Avoid unnecessary dependencies or large architectural changes.
+7. Never commit credentials, API keys or private user information.
+8. Update documentation when behaviour changes.
+9. Run relevant automated tests after modifying code.
+10. Do not change production settings or deploy unapproved features without the project owner's approval.
+
+## Collaboration workflow
+
+- Use a separate development branch for significant changes.
+- Commit changes with clear descriptions.
+- Prefer pull requests for review rather than pushing significant changes directly to `main`.
+- Provide ChatGPT with the GitHub pull request URL for independent review.
+- Respond to review findings with specific fixes and tests.
+- Do not merge significant changes until the project owner approves.
+
+## Completion reports
+
+For each completed development task, report:
+
+- What changed
+- Files modified
+- Tests executed and results
+- Known issues or limitations
+- Commit SHA
+- Pull request URL, if applicable
+- Any outstanding items requiring review
+
+## Project layout
+
+- `index.html` — the whole app (HTML, CSS and JavaScript in one file). No build step.
+- `sw.js` — service worker: offline app shell and saved "no-signal" map pieces. Bump `CACHE` when shell files change.
+- `manifest.webmanifest`, `icon-180.png`, `icon-512.png` — PWA files.
+- `tests/` — Playwright + Chrome browser tests with fake HERE / Fuel Finder replies. Run `cd tests && npm install leaflet@1.9.4 leaflet-rotate@0.6.2 && ./run_all.sh`. The **Tests** GitHub workflow runs them on every change to the app or tests; a FAIL line, crash, timeout or non-zero exit fails the run.
+- `tools/fuel_sync.py`, `tools/mac/` — diesel prices from gov.uk Fuel Finder, fetched from the owner's Mac (Fuel Finder blocks GitHub runners and browser apps) and published to the `fuel-data` branch. The GitHub "Fuel prices" schedule is paused for that reason.
+- `README.md` — user guide; keep it in step with behaviour.
+- Live app: https://mm4gk7w497-wq.github.io/horsebox-nav/ (GitHub Pages from `main`, so a push to `main` is a release).
+
+## Safety behaviour that must be kept
+
+- Routes are requested from HERE as `transportMode=truck` with the vehicle's height, width, length, axles, gross and current weight. Restriction notices marked critical block real drives (`canDrive`); test drive still works.
+- Wording stays "None reported for your lorry", never "safe". Fuel stations show "Lorry access: unknown".
+- `canDrive` also blocks a route that is older than 36 hours, planned for a different truck or load, has a reported road closure, or is waiting for a fuel-stop update.
+- Any change to the trip (destination, start, time, Leave at / Arrive by) cancels the planned route, and late answers from earlier requests are discarded.
+- If a re-route fails or every route is restricted, guidance is suspended ("follow road signs") until a valid lorry route is found.
+- The speed sign shows the vehicle's legal limit for goods vehicles (GB rules, Scotland separately) and never exceeds the signed limit; an unknown road type shows "EST. LIMIT" using the lower limit.
+- HERE usage: "Keep it free" pauses services at their free monthly amount; offline map pieces are kept no longer than 7 days.
+- Never store the HERE key, Fuel Finder credentials or GitHub tokens in the repository; they live on the owner's devices only.
