@@ -30,6 +30,18 @@ Shared development rules for Claude Code and ChatGPT working on Horsebox Nav, a 
 - Respond to review findings with specific fixes and tests.
 - Do not merge significant changes until the project owner approves.
 
+## GitHub as the shared channel
+
+GitHub Issues and pull requests in this repository are how ChatGPT, Claude Code and the project owner communicate about development work.
+
+- **Picking up tasks.** When the project owner asks Claude Code to check for ChatGPT tasks, it reads the open Issues and takes only those whose title starts with `[ChatGPT]`. There is no continuous monitoring: tasks are picked up only when the owner asks.
+- **Requirements.** Claude Code reads the whole issue, including its requirements, acceptance criteria and any comments, before starting. If anything is unclear or conflicts with the development rules above, it asks the owner instead of guessing.
+- **Branch and pull request.** Each task is done on its own branch (for example `fix/…`, `feat/…` or `docs/…-issue-N`) and opened as a pull request that references the issue (`Closes #N`). The pull request states what changed, the validation performed and any limitations.
+- **Review comments.** ChatGPT reviews the pull request through comments. Claude Code reads every review comment, answers each one with a specific fix or a reason, adds or updates tests where behaviour changes, and pushes the corrections to the same branch.
+- **Approval and merging.** Nothing is merged without explicit approval from the project owner, given in the conversation or on the pull request. Both assistants may appear under the owner's GitHub account, so their comments are not formal, independent GitHub approvals and do not count as the owner's approval.
+- **Tests.** For code changes, the Tests workflow must pass on the pull request. Documentation-only changes do not need the browser tests, and the report must say so rather than claiming tests passed.
+- **Releases.** `main` is the live app on GitHub Pages, so merging a pull request into `main` releases it.
+
 ## Completion reports
 
 For each completed development task, report:
