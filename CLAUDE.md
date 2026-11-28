@@ -43,6 +43,10 @@ GitHub Issues and pull requests in this repository are how ChatGPT, Claude Code 
 - **Tests.** For code changes, the Tests workflow must pass on the pull request. Documentation-only changes do not need the browser tests, and the report must say so rather than claiming tests passed.
 - **Releases.** `main` is the live app on GitHub Pages, so merging a pull request into `main` releases it.
 
+## Review corrections
+
+When the `corrections-needed` label is applied to an open pull request after a review says corrections are needed, the scoped correction routine runs and Claude Code makes scoped corrections to that pull request, limited to the authorised requirements, with a maximum of three correction rounds. Corrections never imply merge approval: merging needs separate explicit approval from the project owner.
+
 ## Completion reports
 
 For each completed development task, report:
