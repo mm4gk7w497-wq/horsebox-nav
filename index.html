@@ -76,7 +76,9 @@ html.land .landonly{display:revert!important}
 html.land #tripCard{display:block!important}
 html.land #truckCard{display:flex!important}
 html.land .app{flex-direction:row}
-html.land{--sl:calc(env(safe-area-inset-left) * .35);--sr:env(safe-area-inset-right);--rail:calc(72px + var(--sl))}
+html.land{--sl:calc(env(safe-area-inset-left) * .35);--sr:calc(env(safe-area-inset-right) * .2);}
+html.land.notchR{--sr:env(safe-area-inset-right)}
+html.land{--rail:calc(72px + var(--sl))}
 html.land .tabs{order:-1;display:flex;flex-direction:column;width:var(--rail);flex:0 0 var(--rail);border-top:none;border-right:1px solid var(--line2);padding:calc(var(--sat) + 8px) 0 8px var(--sl);gap:2px;overflow-y:auto}
 html.land .tabs button{min-height:56px;flex:0 0 auto}
 html.land .view{padding:12px 14px 14px 14px}
@@ -545,16 +547,22 @@ async function renderFuel(){const box=$('fuelBox'),r=routes[selIdx],my=++fuelRun
   const ageH=(Date.now()-Date.parse(j.updated))/3600e3;
   if(!fuelFresh(j)){box.innerHTML='<div class="small mut"><b>Diesel prices are more than 2 days old, so they\'re hidden.</b> Open your Mac for a few minutes to update them.</div>';box.style.display='block';return;}
   const B=[49.85,51.75,-6.5,-1.6],outside=r.coords.some(c=>c[0]<B[0]||c[0]>B[1]||c[1]<B[2]||c[1]>B[3]);
-  const all=fuelAlong(r,j);const list=all.slice().sort((a,b)=>a.dz.p-b.dz.p||a.off-b.off).slice(0,4);
+  const all=fuelAlong(r,j),srt=S.prefs.fuelSort||'price',ON=250; // stations on the route itself always come first
+  const key={price:(a,b)=>a.dz.p-b.dz.p||a.off-b.off,near:(a,b)=>a.off-b.off||a.dz.p-b.dz.p,soon:(a,b)=>a.along-b.along}[srt];
+  const list=all.slice().sort((a,b)=>((a.off<ON?0:1)-(b.off<ON?0:1))||key(a,b)).slice(0,5);
   if(!list.length){box.innerHTML='<div class="small mut">No diesel prices within a mile of this route.'+(outside?' Prices only cover the South West (Cornwall to Dorset and Somerset).':'')+'</div>';box.style.display='block';return;}
   const age=agoTxt(j.updated),old=Date.now()-Date.parse(j.updated)>6*3600e3;
-  box.innerHTML='<div class="row"><b>Diesel on your route</b><span class="small mut">cheapest first</span></div>'+list.map((x,i)=>{const st=x.st,on=fuelStop&&fuelStop.id===st.id;
-    return '<div class="row" style="padding:10px 0;border-top:1px solid var(--line2);gap:10px;align-items:center"><div style="flex:1;min-width:0"><div><b style="font-size:18px">'+x.dz.p.toFixed(1)+'p</b> <span>'+esc(st.brand||st.name)+'</span>'+(st.hgv?' <span class="chip">HGV</span>':'')+(st.mway?' <span class="chip">Motorway</span>':'')+'</div>'
-      +'<div class="small mut">'+esc(st.name)+(st.pc?' · '+esc(st.pc):'')+'</div><div class="small mut">'+fmtDist(x.along*r.scale)+' along · '+(x.off<150?'on the route':'about '+Math.round(x.off/1609*10)/10+' mi from the route in a straight line')+(x.dz.at?' · price '+agoTxt(x.dz.at):'')+'</div>'
+  const sb=(k,t)=>'<button class="chip" data-fsort="'+k+'" aria-pressed="'+(srt===k)+'" style="min-height:36px;border:1.5px solid '+(srt===k?'var(--acc)':'var(--line)')+';background:'+(srt===k?'var(--acc)':'var(--in)')+';color:'+(srt===k?'#0E1116':'var(--txt)')+';font-weight:'+(srt===k?700:500)+'">'+t+'</button>';
+  let lastGrp=null;
+  box.innerHTML='<div class="row"><b>Diesel on your route</b></div><div class="chips" style="margin:8px 0 4px">'+sb('price','Cheapest')+sb('near','Nearest to route')+sb('soon','First on the way')+'</div>'+list.map((x,i)=>{const st=x.st,on=fuelStop&&fuelStop.id===st.id;
+    const grp=x.off<ON?'On your route':'Short detour off the route';const hd=grp!==lastGrp?'<div class="small" style="font-weight:700;letter-spacing:.5px;color:var(--sub);margin-top:8px;text-transform:uppercase">'+grp+'</div>':'';lastGrp=grp;
+    return hd+'<div class="row" style="padding:10px 0;border-top:1px solid var(--line2);gap:10px;align-items:center"><div style="flex:1;min-width:0"><div><b style="font-size:18px">'+x.dz.p.toFixed(1)+'p</b> <span>'+esc(st.brand||st.name)+'</span>'+(st.hgv?' <span class="chip">HGV</span>':'')+(st.mway?' <span class="chip">Motorway</span>':'')+'</div>'
+      +'<div class="small mut">'+esc(st.name)+(st.pc?' · '+esc(st.pc):'')+'</div><div class="small mut">'+fmtDist(x.along*r.scale)+' along · '+(x.off<ON?'on the route':'about '+Math.round(x.off/1609*10)/10+' mi from the route in a straight line')+(x.dz.at?' · price '+agoTxt(x.dz.at):'')+'</div>'
       +'<div class="small" style="color:var(--warn)">'+(on&&fuelStop.extraMin!=null?'<b>Detour: +'+fuelStop.extraMin+' min, +'+fmtDist(fuelStop.extraM||0)+'</b> · ':'')+'Lorry access: unknown'+(st.mway?' (motorway services usually take lorries)':'')+'</div></div>'
       +'<button class="lb" data-fs="'+i+'" style="min-height:44px">'+(on?'Remove stop':'Add stop')+'</button></div>';}).join('')
     +'<div class="small mut" style="margin-top:6px">'+(old?'<b style="color:var(--warn)">Prices may be out of date.</b> ':'')+'Source: gov.uk Fuel Finder, updated '+age+'. Distances are straight-line; tap Add stop to see the real detour. Check the forecourt can take a 12 t lorry.'+(outside?' Prices only cover the South West.':'')+'</div>';
   box.style.display='block';
+  box.querySelectorAll('[data-fsort]').forEach(b=>b.onclick=()=>{S.prefs.fuelSort=b.dataset.fsort;save();renderFuel();});
   box.querySelectorAll('[data-fs]').forEach(b=>b.onclick=()=>{const x=list[+b.dataset.fs];setFuelStop(fuelStop&&fuelStop.id===x.st.id?null:{id:x.st.id,lat:x.st.lat,lng:x.st.lng,name:(x.st.brand||x.st.name)+' '+x.dz.p.toFixed(1)+'p'});});
   if(pmap)list.forEach(x=>pLayers.push(L.marker([x.st.lat,x.st.lng],{icon:L.divIcon({className:'',html:'<div style="background:#0E1116;color:#FFB020;border:2px solid #FFB020;border-radius:8px;padding:1px 5px;font:700 12px system-ui;white-space:nowrap">⛽ '+x.dz.p.toFixed(1)+'</div>',iconSize:[60,22],iconAnchor:[30,11]})}).addTo(pmap)));}
 let fsGen=0;
@@ -848,6 +856,11 @@ function noticeChips(r){
   return out.join('');
 }
 let showOthers=false;
+function fitRoute(s){const box=el=>{const e=$(el);if(!e||!e.offsetParent)return null;return e.getBoundingClientRect();},m=$('pmap').getBoundingClientRect();
+  let top=20,bottom=20,right=20,left=20;const tc=box('truckCard'),sb=box('sumBar'),mc=document.querySelector('#pmapWrap .mapctl');
+  if(isLand()){if(tc)top=Math.max(top,tc.bottom-m.top+12);if(sb)bottom=Math.max(bottom,m.bottom-sb.top+12);if(mc&&mc.offsetParent)right=Math.max(right,m.right-mc.getBoundingClientRect().left+8);}
+  else if(mc&&mc.offsetParent)right=Math.max(right,m.right-mc.getBoundingClientRect().left+4);
+  pmap.fitBounds(L.latLngBounds(s.coords),{paddingTopLeft:[left,top],paddingBottomRight:[right,bottom]});}
 function drawRoutes(noFit){
   initPmap();pLayers.forEach(l=>pmap.removeLayer(l));pLayers=[];
   if(showOthers)routes.forEach((r,i)=>{if(i!==selIdx)pLayers.push(L.polyline(r.coords,{color:'#8A94A3',weight:4,opacity:.8,dashArray:'2 8',noClip:true}).addTo(pmap).on('click',()=>{selIdx=i;drawRoutes();}));});
@@ -856,7 +869,7 @@ function drawRoutes(noFit){
   pLayers.push(L.polyline(s.coords,{color:'#FFB020',weight:7,noClip:true,interactive:false}).addTo(pmap));
   pLayers.push(L.marker(s.coords[0],{icon:L.divIcon({className:'',html:'<div class="pin pinA">A</div>',iconSize:[30,30],iconAnchor:[15,15]}),title:'Start'}).addTo(pmap));
   pLayers.push(L.marker(s.coords[s.coords.length-1],{icon:L.divIcon({className:'',html:'<div class="pin pinB">B</div>',iconSize:[30,30],iconAnchor:[15,15]}),title:'Destination'}).addTo(pmap));
-  pmap.invalidateSize();if(!noFit)pmap.fitBounds(L.latLngBounds(s.coords),{padding:[20,20]});
+  pmap.invalidateSize();if(!noFit){fitRoute(s);setTimeout(()=>{if(routes[selIdx]===s)fitRoute(s);},80);}
   savePlan();updateReady();$('v-plan').classList.add('hasRoute');document.documentElement.classList.add('hasroute');
   (s.incidents||[]).forEach(x=>{if(x.offset==null)return;const c=s.coords[Math.min(x.offset,s.coords.length-1)];
     pLayers.push(L.marker(c,{icon:L.divIcon({className:'',html:'<div class="hz'+(x.closed||x.crit==='critical'?' b':'')+'">!</div>',iconSize:[26,26],iconAnchor:[13,13]}),title:x.label}).addTo(pmap).bindPopup(esc(x.label)+(x.text?'<br>'+esc(x.text):'')));});
@@ -1339,8 +1352,9 @@ $('restoreIn').onchange=async()=>{
 /* ---------- landscape layout ---------- */
 const landMQ=window.matchMedia?matchMedia('(orientation: landscape) and (min-width: 600px)'):null;
 function isLand(){return document.documentElement.classList.contains('land');}
+function notchRight(){const a=screen.orientation&&typeof screen.orientation.angle==='number'?screen.orientation.angle:(typeof window.orientation==='number'?window.orientation:90);return a===270||a===-90;}
 function applyLayout(){
-  const on=!!(landMQ&&landMQ.matches);document.documentElement.classList.toggle('land',on);
+  const on=!!(landMQ&&landMQ.matches);document.documentElement.classList.toggle('land',on);document.documentElement.classList.toggle('notchR',on&&notchRight());
   // iPhone Safari clips fixed items inside a scrolling panel, so in landscape the map lives outside it
   const w=$('pmapWrap'),app=document.querySelector('.app');
   if(on&&w.parentNode!==app)app.appendChild(w);
@@ -1348,6 +1362,7 @@ function applyLayout(){
   setTimeout(()=>{if(pmap)pmap.invalidateSize();if(dmap){dmap.invalidateSize();if(N)placeCar(true);}if(N)layoutDrive();},120);
   renderTrip();
 }
+window.addEventListener('orientationchange',()=>setTimeout(applyLayout,250));
 if(landMQ){if(landMQ.addEventListener)landMQ.addEventListener('change',applyLayout);else landMQ.addListener(applyLayout);}
 window.addEventListener('orientationchange',()=>setTimeout(applyLayout,200));
 /* trip details card (landscape) */
