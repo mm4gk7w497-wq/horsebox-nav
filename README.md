@@ -35,8 +35,8 @@ Re-routes while you're driving are always allowed. You can change the free amoun
 ## 4. Planning a trip (Plan tab)
 1. Type a venue or postcode, or tap a saved venue.
 2. Optionally set **Leave at** or **Arrive by**.
-3. Choose **Smooth**, **Fastest** or **Shortest**.
-   - **Smooth** (the default) picks the route with the fewest turns, roundabouts, slow-downs and sharp bends, as long as it is no more than 15% slower than the fastest.
+3. The app compares the fastest routes and the shortest route, and shows one **★ Recommended** route: the one with the fewest turns, roundabouts, slow-downs and sharp bends, as long as it is no more than 15% slower than the fastest.
+   - Tap **Show other routes** to see the alternatives (marked Fastest or Shortest).
    - Each route card shows a **Comfort 0–100** score. It's a guide, not a welfare measure.
 4. Tap **Find lorry route** and confirm who's on board and any extra load.
 5. Read the **Journey readiness** box before you go. It covers:
@@ -56,7 +56,7 @@ Re-routes while you're driving are always allowed. You can change the free amoun
   - Guidance, voice and the speed sign work without signal. Traffic, re-routes and fuel prices need signal.
   - The box shows whether the download is complete or partial, or whether the phone has since cleared it.
   - The map is saved in the day or night look that was showing when you downloaded it.
-- **Changing the trip:** if you change the destination, start, time, Leave at/Arrive by or route type, the planned route is cancelled. Plan again after any change.
+- **Changing the trip:** if you change the destination, start, time, or Leave at/Arrive by, the planned route is cancelled. Plan again after any change.
 
 ## 5. Driving
 - Keep the phone mounted and on charge. The screen stays on while you navigate.

@@ -40,7 +40,7 @@ async def main():
         await pg.click('#swapBtn'); await pg.wait_for_timeout(200)
         chk('1 swap cancels route',not await pg.is_visible('#startBtn') and await pg.locator('.rt').count()==0, await pg.inner_text('#planErr'))
         await pg.click('#swapBtn'); await plan(pg)
-        await pg.click('#rmShort'); await pg.wait_for_timeout(100); chk('1 route mode cancels',await pg.locator('.rt').count()==0)
+        await pg.evaluate("()=>{S.prefs.rmode='fast';setRMode('smooth')}"); await pg.wait_for_timeout(100); chk('1 route mode cancels',await pg.locator('.rt').count()==0)
         await plan(pg); await pg.click('#timeBtn'); await pg.fill('#depIn','2026-12-05T07:30'); await pg.dispatch_event('#depIn','change'); chk('1 time cancels',await pg.locator('.rt').count()==0)
         await pg.click('#timeNow')
         # 3 age
@@ -74,7 +74,7 @@ async def main():
         chk('5 vehicle limits',all(v[k]==exp[k] for k in exp),{k:v[k] for k in exp if v[k]!=exp[k]})
         MODE['urls']=[]; MODE['r']='sa400'; await pg.evaluate('clearPlan()'); await plan(pg)
         rq=[u for u in MODE['urls'] if 'router.hereapi.com' in u and 'transportMode=truck' in u]
-        chk('5 streetAttributes tier falls back on 400','streetAttributes' in rq[0] and 'streetAttributes' not in rq[1],len(rq))
+        chk('5 streetAttributes tier falls back on 400',any('streetAttributes' in u for u in rq) and any('streetAttributes' not in u for u in rq),len(rq))
         MODE['r']='sa'; await pg.evaluate('clearPlan()'); await plan(pg); await pg.click('#simBtn'); await pg.wait_for_timeout(1200)
         lbl=await pg.inner_text('#spdLbl'); print('   sign:',await pg.inner_text('#spdSign'),'|',lbl)
         chk('8 limiter label + speedCap','limiter 56' in lbl and any('vehicle[speedCap]=25' in u or 'vehicle%5BspeedCap%5D=25' in u for u in MODE['urls']))
