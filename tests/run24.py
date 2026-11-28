@@ -30,6 +30,8 @@ async def main():
         chk('ready box: app ✓ route ✓, map not yet','✓ App' in t and '✓ Route' in t and '○ Map' in t)
         before=tiles['n']; await pg.click('#offBtn'); await pg.wait_for_function("!!S.offline",timeout=60000)
         n=await pg.evaluate("S.offline.tiles"); print('   tiles',n,'fetched',tiles['n']-before)
+        try: await pg.wait_for_function("document.getElementById('offBox').innerText.includes('✓ Map')",timeout=8000)
+        except Exception: pass
         chk('map downloaded','✓ Map' in await pg.inner_text('#offBox') and n>20)
         await pg.screenshot(path='v9_offline.png',full_page=True)
         await ctx.set_offline(True)
