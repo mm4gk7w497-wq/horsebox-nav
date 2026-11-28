@@ -45,7 +45,7 @@ GitHub Issues and pull requests in this repository are how ChatGPT, Claude Code 
 
 ## Review corrections
 
-When a review on an open pull request says corrections are needed, Claude Code makes scoped corrections to that pull request, limited to the authorised requirements, with a maximum of three correction rounds. Corrections never imply merge approval: merging needs separate explicit approval from the project owner.
+When the `corrections-needed` label is applied to an open pull request after a review says corrections are needed, the scoped correction routine runs and Claude Code makes scoped corrections to that pull request, limited to the authorised requirements, with a maximum of three correction rounds. Corrections never imply merge approval: merging needs separate explicit approval from the project owner.
 
 ## Completion reports
 
