@@ -25,7 +25,7 @@ async def main():
             if 'router.hereapi.com' in u:
                 if 'transportMode=car' in u: return await r.fulfill(json=car)
                 calls['route']+=1
-                if calls['route']==1: assert 'incidents' in u; return await r.fulfill(json=r2)
+                if calls['route']<=2 or 'transportMode=car' in u: return await r.fulfill(json=r2)
                 return await r.fulfill(json=faster)
             return await r.fulfill(status=204,body='')
         await pg.route('**/*',h)
