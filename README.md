@@ -31,6 +31,7 @@ Re-routes while you're driving are always allowed. You can change the free amoun
 - **Speed limiter** (default 56 mph). It caps route speeds so arrival times are realistic.
 - **My horses:** name and weight for each horse. When you plan a trip, you tick who is travelling and the weight is worked out.
 - **Day or night look:** Auto (changes at sunrise and sunset), Day or Night.
+- **Fuel log:** add each fill-up (date, litres, price per litre or total, and optionally the odometer reading and where you filled up). It shows what you spent, litres and average price for this month, the last 3 months, this year or all time. If you add the odometer and tick **Filled to full** each time, it also shows miles per gallon and fuel cost per mile. After a fuel stop on a route, the station and price are filled in for you. **Export fuel log (CSV)** saves it for a spreadsheet.
 
 ## 4. Planning a trip (Plan tab)
 1. Type a venue or postcode, or tap a saved venue.
@@ -48,13 +49,15 @@ Re-routes while you're driving are always allowed. You can change the free amoun
    - whether the no-signal map is downloaded
    - your fuel stop
 
+   **Start drive** is held if HERE reports a restriction or a road closure on the route, while a fuel stop is being added, or if the truck or load changed since planning. Test drive still works.
+
 **Other things on the Plan tab:**
 - **Usual routes:** tap **Remember this route** to save your favourite way to a venue. Next time it's used if it's still clear for your lorry and not much slower. Otherwise you get the best route at that moment, with a note explaining why.
-- **Diesel on your route:** shows the cheapest forecourts within about a mile of the route, with the price and when it was updated. **Lorry access is unknown**, so check before you go. **Add stop** replans the route through that forecourt and shows the real detour. The stop is kept if you go off route. Prices more than 2 days old are hidden.
+- **Diesel on your route:** shows the cheapest forecourts within about a mile of the route, with the price and when it was updated. **Lorry access is unknown**, so check before you go. **Add stop** replans the route through that forecourt and shows the real detour. Your old route stays until the new one arrives, and is kept if that fails. The stop is kept if you go off route. Prices more than 2 days old are hidden.
 - **No signal:** tap **Download map for no signal**, ideally on Wi-Fi at home.
   - The map along the route is kept on the phone for 7 days.
   - Guidance, voice and the speed sign work without signal. Traffic, re-routes and fuel prices need signal.
-  - The box shows whether the download is complete or partial, or whether the phone has since cleared it.
+  - The box shows **Ready**, **Partial** (some areas missing) or **Unavailable**, with the download date and how many map pieces are saved. It also checks every app file is on the phone, and notices if iOS has cleared the saved map.
   - The map is saved in the day or night look that was showing when you downloaded it.
 - **Changing the trip:** if you change the destination, start, time, or Leave at/Arrive by, the planned route is cancelled. Plan again after any change.
 

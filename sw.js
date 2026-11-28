@@ -2,7 +2,7 @@
 // The app page is fetched fresh whenever there is signal (so updates arrive straight away),
 // and served from the phone when there is no signal. Icons and the map library are kept on the phone.
 // Map pieces saved with "Download map for no signal" are served when the network can't be reached.
-const CACHE = 'hbnav-v5';
+const CACHE = 'hbnav-v6';
 const TRIP = 'hbnav-trip'; // prefix: each download is its own store, e.g. hbnav-trip-1764320000000
 const MAX_AGE = 7 * 864e5;
 const LOCAL = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-512.png'];
@@ -44,6 +44,8 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   // HERE base map pieces: live when there's signal, the saved trip copy when there isn't.
+  // Explicit "download for no signal" requests always go to the network, never to a saved copy.
+  if (url.hostname === 'maps.hereapi.com' && url.searchParams.has('hbdl')) return;
   const m = url.hostname === 'maps.hereapi.com' && url.pathname.match(/^\/v3\/base\/mc\/(\d+)\/(\d+)\/(\d+)\//);
   if (m) {
     const key = 'https://hbnav.trip/' + m[1] + '/' + m[2] + '/' + m[3];

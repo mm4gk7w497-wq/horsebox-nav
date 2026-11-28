@@ -309,6 +309,25 @@ textarea{background:var(--in);border:1px solid var(--line);border-radius:10px;pa
   <div class="lbl">Map and routing service</div>
   <div class="field"><label for="apiKey">HERE API key</label><input id="apiKey" type="password" autocomplete="off" placeholder="Paste your key"></div>
   <div class="hint">The key comes from a free HERE developer account (see the setup guide). It's stored only on this phone.</div>
+  <div class="lbl" id="fuelLogLbl">Fuel log</div>
+  <div class="card" id="fuelLogBox">
+    <div class="row" style="gap:8px;flex-wrap:wrap">
+      <div class="field" style="flex:1 1 130px"><label for="flDate">Date</label><input id="flDate" type="date"></div>
+      <div class="field" style="flex:1 1 90px"><label for="flL">Litres</label><input id="flL" type="number" step="0.01" inputmode="decimal" placeholder="e.g. 120"></div>
+    </div>
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px">
+      <div class="field" style="flex:1 1 90px"><label for="flPpl">Price (p/litre)</label><input id="flPpl" type="number" step="0.1" inputmode="decimal" placeholder="e.g. 149.9"></div>
+      <div class="field" style="flex:1 1 90px"><label for="flTot">or total (£)</label><input id="flTot" type="number" step="0.01" inputmode="decimal" placeholder="e.g. 179.88"></div>
+    </div>
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px">
+      <div class="field" style="flex:1 1 110px"><label for="flOdo">Odometer (mi)</label><input id="flOdo" type="number" step="1" inputmode="numeric"></div>
+      <div class="field" style="flex:1 1 130px"><label for="flSt">Where (optional)</label><input id="flSt" type="text" autocomplete="off" placeholder="e.g. Tesco Honiton"></div>
+    </div>
+    <label class="row small" style="justify-content:flex-start;gap:8px;margin-top:8px"><input type="checkbox" id="flFull" checked style="width:22px;height:22px"> Filled to full (needed for MPG)</label>
+    <button class="btn" id="flAdd" style="margin-top:10px">Add fill-up</button>
+    <div id="flSum" style="margin-top:12px"></div>
+    <div id="flList" style="margin-top:6px"></div>
+  </div>
   <div class="lbl">HERE usage this month</div>
   <div class="card" id="usageBox"></div>
   <label class="row card" style="margin-top:8px;padding:12px 14px"><span><b>Keep it free</b><br><span class="small mut">Pause a HERE service when it reaches its free monthly amount</span></span><input type="checkbox" id="keepFree" style="width:24px;height:24px"></label>
@@ -517,7 +536,8 @@ async function getRoutes(from,to,dep,alts,pr,via,stop){
   const snap=Object.assign({},pr),key=profileKey(pr);
   let rs=j.routes.map(x=>{const r=parseRoute(x);r.profile=snap;r.profileKey=key;r.calcAt=Date.now();r.critical=r.notices.some(n=>n.severity==='critical');return r;});
   // drop near-duplicates (the shortest route is often one of the fast ones)
-  rs=rs.filter((r,i)=>!rs.slice(0,i).some(o=>Math.abs(o.len-r.len)<Math.max(150,r.len*0.005)&&Math.abs(o.dur-r.dur)<60));
+  rs.sort((a,b)=>(a.critical?1:0)-(b.critical?1:0)); // unrestricted routes first, so a restricted copy is the one dropped
+  rs=rs.filter((r,i)=>!rs.slice(0,i).some(o=>o.critical===r.critical&&Math.abs(o.len-r.len)<Math.max(150,r.len*0.005)&&Math.abs(o.dur-r.dur)<120&&sameRoads(o,r)));
   const ok=rs.filter(r=>!r.critical);if(ok.length){const f=ok.reduce((a,b)=>b.dur<a.dur?b:a),sh=ok.reduce((a,b)=>b.len<a.len?b:a);f.fastest=true;sh.shortest=true;}
   if(via)rs.forEach(r=>r.usual=true);
   return sm?pickSmooth(rs):rs;
@@ -559,19 +579,23 @@ async function renderFuel(){const box=$('fuelBox'),r=routes[selIdx],my=++fuelRun
     return hd+'<div class="row" style="padding:10px 0;border-top:1px solid var(--line2);gap:10px;align-items:center"><div style="flex:1;min-width:0"><div><b style="font-size:18px">'+x.dz.p.toFixed(1)+'p</b> <span>'+esc(st.brand||st.name)+'</span>'+(st.hgv?' <span class="chip">HGV</span>':'')+(st.mway?' <span class="chip">Motorway</span>':'')+'</div>'
       +'<div class="small mut">'+esc(st.name)+(st.pc?' · '+esc(st.pc):'')+'</div><div class="small mut">'+fmtDist(x.along*r.scale)+' along · '+(x.off<ON?'on the route':'about '+Math.round(x.off/1609*10)/10+' mi from the route in a straight line')+(x.dz.at?' · price '+agoTxt(x.dz.at):'')+'</div>'
       +'<div class="small" style="color:var(--warn)">'+(on&&fuelStop.extraMin!=null?'<b>Detour: +'+fuelStop.extraMin+' min, +'+fmtDist(fuelStop.extraM||0)+'</b> · ':'')+'Lorry access: unknown'+(st.mway?' (motorway services usually take lorries)':'')+'</div></div>'
-      +'<button class="lb" data-fs="'+i+'" style="min-height:44px">'+(on?'Remove stop':'Add stop')+'</button></div>';}).join('')
+      +'<button class="lb" data-fs="'+i+'" style="min-height:44px"'+(fuelPending?' disabled':'')+'>'+(fuelPending&&fuelPending.stop&&fuelPending.stop.id===st.id?'Adding…':fuelPending&&!fuelPending.stop&&on?'Removing…':on?'Remove stop':'Add stop')+'</button></div>';}).join('')
     +'<div class="small mut" style="margin-top:6px">'+(old?'<b style="color:var(--warn)">Prices may be out of date.</b> ':'')+'Source: gov.uk Fuel Finder, updated '+age+'. Distances are straight-line; tap Add stop to see the real detour. Check the forecourt can take a 12 t lorry.'+(outside?' Prices only cover the South West.':'')+'</div>';
   box.style.display='block';
   box.querySelectorAll('[data-fsort]').forEach(b=>b.onclick=()=>{S.prefs.fuelSort=b.dataset.fsort;save();renderFuel();});
   box.querySelectorAll('[data-fs]').forEach(b=>b.onclick=()=>{const x=list[+b.dataset.fs];setFuelStop(fuelStop&&fuelStop.id===x.st.id?null:{id:x.st.id,lat:x.st.lat,lng:x.st.lng,name:(x.st.brand||x.st.name)+' '+x.dz.p.toFixed(1)+'p'});});
   if(pmap)list.forEach(x=>pLayers.push(L.marker([x.st.lat,x.st.lng],{icon:L.divIcon({className:'',html:'<div style="background:#0E1116;color:#FFB020;border:2px solid #FFB020;border-radius:8px;padding:1px 5px;font:700 12px system-ui;white-space:nowrap">⛽ '+x.dz.p.toFixed(1)+'</div>',iconSize:[60,22],iconAnchor:[30,11]})}).addTo(pmap)));}
 let fsGen=0;
+// The new stop and its route are worked out first and only swapped in together once the route arrives and checks out.
+let fuelPending=null;
 async function setFuelStop(stop){if(!routes.length||!routes.to)return;const my=++fsGen;const keep={from:routes.from,to:routes.to,dep:routes.dep,arriveBy:routes.arriveBy,late:routes.late,comp:routes.comp,base:routes.base};
-  fuelStop=stop;$('planErr').textContent='';const gen=planGen;
+  fuelPending={stop};$('planErr').textContent='';const gen=planGen;drawRoutes(true);
   try{const rs=await getRoutes(keep.from,[keep.to.lat,keep.to.lng],keep.dep,true,null,null,stop);if(gen!==planGen||my!==fsGen||!routes.length)return;
-    if(stop&&keep.base&&rs[0]){stop.extraMin=Math.max(0,Math.round((rs[0].dur-keep.base.dur)/60));stop.extraM=Math.max(0,rs[0].len-keep.base.len);}routes=rs;Object.assign(routes,keep);selIdx=0;drawRoutes();
+    if(!rs.length||rs.every(r=>r.critical))throw new Error('No lorry route found via that forecourt. Your previous route is kept.');
+    if(stop&&keep.base&&rs[0]){stop.extraMin=Math.max(0,Math.round((rs[0].dur-keep.base.dur)/60));stop.extraM=Math.max(0,rs[0].len-keep.base.len);}
+    fuelPending=null;fuelStop=stop;routes=rs;Object.assign(routes,keep);selIdx=0;drawRoutes();
     toast(stop?'Fuel stop added: '+stop.name:'Fuel stop removed',2500);}
-  catch(e){if(my!==fsGen)return;fuelStop=null;$('planErr').textContent=e.message;}}
+  catch(e){if(my!==fsGen)return;fuelPending=null;drawRoutes(true);toast(e.message.indexOf('previous route')>0?e.message:'Couldn\'t change the fuel stop ('+e.message+'). Your previous route is kept.',5000);}}
 function fuelFresh(j){return !!(j&&j.updated&&(Date.now()-Date.parse(j.updated))<48*3600e3);}
 function drawDriveFuel(r){if(dFuel){dmap.removeLayer(dFuel);dFuel=null;}if(!fuelData||!fuelFresh(fuelData.j))return;
   const list=fuelAlong(r,fuelData.j,1000).sort((a,b)=>a.dz.p-b.dz.p).slice(0,8);dFuel=L.layerGroup(list.map(x=>L.marker([x.st.lat,x.st.lng],{icon:L.divIcon({className:'',html:'<div style="background:#0E1116;color:#FFB020;border:2px solid #FFB020;border-radius:8px;padding:1px 5px;font:700 13px system-ui;white-space:nowrap">⛽ '+x.dz.p.toFixed(1)+'</div>',iconSize:[64,24],iconAnchor:[32,12]})}))).addTo(dmap);}
@@ -604,6 +628,8 @@ function canDrive(r){
   if(r.critical)return 'HERE reports a restriction for your lorry on this route, so it can\'t be used for a real drive. Pick another route or plan again. Test drive still works.';
   if(r.profileKey!==profileKey())return 'Your truck or load has changed since this route was planned. Plan the route again.';
   if(r.calcAt&&Date.now()-r.calcAt>36*3600e3)return 'This route was planned more than 36 hours ago. Plan it again.';
+  if(typeof fuelPending!=='undefined'&&fuelPending)return 'Updating the route for your fuel stop…';
+  if((r.incidents||[]).some(x=>x.closed))return 'A road closure is reported on this route. Pick another route or plan again. Test drive still works.';
   return null;
 }
 async function carSummary(from,to){
@@ -684,6 +710,15 @@ function comfortOf(r){
 }
 function comfortBadge(c){if(!c||c.comfort==null)return'';const v=c.comfort,col=v>=75?'var(--ok)':v>=50?'var(--warn)':'var(--bad)';
   return '<span class="chip" style="border-color:'+col+';color:'+col+';font-weight:700" title="Guide only: fewer turns, roundabouts, slow-downs and sharp bends per mile score higher">Comfort '+v+'/100</span> ';}
+// Two routes are the same only if every sampled point of one lies on the other.
+function sameRoads(a,b){const R2=Math.PI/180;
+  const segD=(p,u,v)=>{const k=Math.cos(p[0]*R2)*111320,ax=(u[1]-p[1])*k,ay=(u[0]-p[0])*111320,bx=(v[1]-p[1])*k,by=(v[0]-p[0])*111320,dx=bx-ax,dy=by-ay,L=dx*dx+dy*dy;
+    let t=L?-(ax*dx+ay*dy)/L:0;t=Math.max(0,Math.min(1,t));return Math.hypot(ax+t*dx,ay+t*dy);};
+  const near=p=>{for(let i=1;i<b.coords.length;i++)if(segD(p,b.coords[i-1],b.coords[i])<35)return true;return false;};
+  for(let k=0;k<=30;k++){const d=a.total*k/30;let i=0;while(i<a.cum.length-1&&a.cum[i+1]<d)i++;
+    const f=a.cum[i+1]>a.cum[i]?(d-a.cum[i])/(a.cum[i+1]-a.cum[i]):0,c=a.coords[i],n=a.coords[i+1]||c,p=[c[0]+(n[0]-c[0])*f,c[1]+(n[1]-c[1])*f];
+    if(!near(p))return false;}
+  return true;}
 function comfortTxt(c){const n=(v,w)=>v+' '+w+(v===1?'':'s');return c?n(c.turns,'turn')+' · '+n(c.rbs,'roundabout')+' · '+n(c.slows,'slow-down')+' · '+n(c.bends,'sharp bend'):'';}
 const SMOOTH_MAX=1.15; // accept up to 15% longer driving time for a smoother route
 function pickSmooth(rs){const ok=rs.filter(r=>!r.critical);if(ok.length<2)return rs;
@@ -1014,7 +1049,8 @@ function onPos(pos){
   else if(onRoad){const r=N.r,i=Math.min(m.idx,r.coords.length-2);hd=bearing(r.coords[i],r.coords[i+1]);}
   if(hd!=null){let d=((hd-N.heading+540)%360)-180;N.heading=(N.heading+d*0.6+360)%360;}
   placeCar();gpsState();
-  if(N.stop&&!N.stop.done&&hav(p,[N.stop.lat,N.stop.lng])<120){N.stop.done=true;logA('info','Fuel stop reached',N.stop.name||'');}
+  if(N.stop&&!N.stop.done&&hav(p,[N.stop.lat,N.stop.lng])<120){N.stop.done=true;logA('info','Fuel stop reached',N.stop.name||'');
+    const m=/^(.*?)\s+([\d.]+)p$/.exec(N.stop.name||'');S.flPrefill={station:m?m[1]:(N.stop.name||''),ppl:m?parseFloat(m[2]):null,date:new Date().toISOString().slice(0,10)};save();}
   if(N.suspended){
     if(N.suspended.reason==='off'){N.backCount=onRoad?(N.backCount||0)+1:0;if(N.backCount>=3){N.suspended=null;N.degraded=null;N.backCount=0;speak('Back on route.');logA('info','Back on route','Guidance resumed');}}
     else if(N.suspended.until!=null&&N.along>N.suspended.until+50){N.suspended=null;N.degraded=null;speak('Guidance resumed.');}
@@ -1152,7 +1188,7 @@ const PREFS2=[['traffic','Live traffic on the map and traffic alerts'],['voice',
 function togHtml(list){return list.map(([k,t])=>'<button class="tog" data-k="'+k+'" aria-pressed="'+!!S.prefs[k]+'"><span>'+t+'</span><span class="sw"><i></i></span></button>').join('');}
 function loadTruck(){
   const t=S.truck;$('tH').value=t.h??'';$('tW').value=t.w??'';$('tL').value=t.l??'';$('tA').value=t.axles;$('tG').value=t.gross;$('tE').value=t.empty??'';$('tLim').value=t.limiter??'';$('tHW').value=t.horseKg||550;
-  $('apiKey').value=S.apiKey;$('mapStyle').value=S.mapStyle;$('welH').value=S.welfareH;renderHorses();renderThemeSeg();renderUsage();
+  $('apiKey').value=S.apiKey;$('mapStyle').value=S.mapStyle;$('welH').value=S.welfareH;renderHorses();renderThemeSeg();renderUsage();renderFuelLog();
   $('prefs').innerHTML=togHtml(PREFS);$('prefs2').innerHTML=togHtml(PREFS2);
   document.querySelectorAll('.tog').forEach(b=>b.onclick=()=>{const k=b.dataset.k;S.prefs[k]=!S.prefs[k];b.setAttribute('aria-pressed',S.prefs[k]);save();});
 }
@@ -1452,6 +1488,47 @@ function renderUsage(){const u=usageNow();const nx=new Date();nx.setUTCMonth(nx.
   $('usageLimits').innerHTML=USVC.map(([k,nm,d])=>'<div class="field" style="margin-top:6px"><label for="ul_'+k+'">'+nm+' (default '+d.toLocaleString('en-GB')+')</label><input id="ul_'+k+'" type="number" inputmode="numeric" step="100" value="'+usageLimit(k)+'"></div>').join('');
   USVC.forEach(([k])=>{$('ul_'+k).onchange=e=>{const v=parseInt(e.target.value);S.usageLimits=S.usageLimits||{};if(v>0)S.usageLimits[k]=v;else delete S.usageLimits[k];save();renderUsage();};});}
 $('keepFree').onchange=e=>{S.prefs.keepFree=e.target.checked;save();toast(e.target.checked?'HERE services pause at their free amount.':'Warning only: HERE may charge your card past the free amount.',3500);};
+/* ---------- fuel log: what you spend on diesel over time ---------- */
+const GAL=4.54609;
+function flDefaults(){const d=new Date();$('flDate').value=d.toISOString().slice(0,10);}
+function fuelPeriods(){const now=new Date(),y=now.getFullYear(),m=now.getMonth();
+  return{month:[new Date(y,m,1),'Month'],three:[new Date(y,m-2,1),'3 months'],year:[new Date(y,0,1),'Year'],all:[new Date(0),'All']};}
+function fuelStats(from){const L=(S.fuelLog||[]).slice().sort((a,b)=>a.date.localeCompare(b.date)||(a.odo||0)-(b.odo||0));
+  const inP=L.filter(e=>new Date(e.date+'T12:00')>=from);
+  const litres=inP.reduce((a,e)=>a+e.l,0),cost=inP.reduce((a,e)=>a+e.total,0);
+  // MPG from full-to-full fills with odometer readings: miles between fills ÷ gallons put in at the later fill(s)
+  let miles=0,mlitres=0,mcost=0,prev=null,acc=0,accC=0;
+  for(const e of L){if(prev){acc+=e.l;accC+=e.total;}
+    if(e.full&&e.odo>0){if(prev&&e.odo>prev.odo&&new Date(e.date+'T12:00')>=from){miles+=e.odo-prev.odo;mlitres+=acc;mcost+=accC;}prev=e;acc=0;accC=0;}}
+  return{n:inP.length,litres,cost,ppl:litres?cost/litres*100:0,miles,mpg:mlitres?miles/(mlitres/GAL):0,cpm:miles?mcost/miles:0};}
+let flPeriod='month';
+function renderFuelLog(){if(!$('flSum'))return;if(!$('flDate').value)flDefaults();
+  const pf=S.flPrefill;if(pf&&!$('flL').value&&!$('flSt').value){$('flSt').value=pf.station||'';if(pf.ppl)$('flPpl').value=pf.ppl;if(pf.date)$('flDate').value=pf.date;}const P=fuelPeriods(),st=fuelStats(P[flPeriod][0]);
+  const chip=k=>'<button class="chip" data-flp="'+k+'" style="min-height:32px;padding:4px 8px;font-size:13px;white-space:nowrap;flex:1 1 0;justify-content:center;border:1.5px solid '+(flPeriod===k?'var(--acc)':'var(--line)')+';background:'+(flPeriod===k?'var(--acc)':'var(--in)')+';color:'+(flPeriod===k?'#0E1116':'var(--txt)')+';font-weight:'+(flPeriod===k?700:500)+'">'+P[k][1]+'</button>';
+  const cell=(v,l)=>'<div style="flex:1 1 30%;min-width:90px;background:var(--in);border:1px solid var(--line2);border-radius:10px;padding:8px"><div style="font-weight:800;font-size:18px">'+v+'</div><div class="small mut">'+l+'</div></div>';
+  $('flSum').innerHTML='<div class="chips" style="gap:6px;flex-wrap:nowrap">'+['month','three','year','all'].map(chip).join('')+'</div>'
+    +(st.n?'<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px;align-items:stretch">'+cell('£'+st.cost.toFixed(2),'spent ('+st.n+' fill-up'+(st.n>1?'s':'')+')')+cell(Math.round(st.litres)+' L','diesel')+cell(st.ppl.toFixed(1)+'p','average per litre')
+      +(st.miles?cell(Math.round(st.miles)+' mi','driven (full to full)')+cell(st.mpg.toFixed(1),'miles per gallon')+cell(Math.round(st.cpm*100)+'p','fuel cost per mile'):'')+'</div>'
+      +(st.miles?'':'<div class="small mut" style="margin-top:6px">Add the odometer and tick "Filled to full" each time to see MPG and cost per mile.</div>')
+      :'<div class="small mut" style="margin-top:8px">No fill-ups in this period.</div>');
+  const L=(S.fuelLog||[]).slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,12);
+  $('flList').innerHTML=L.map(e=>'<div class="row small" style="padding:8px 0;border-top:1px solid var(--line2);gap:8px"><span><b>'+new Date(e.date+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'2-digit'})+'</b> · '+e.l.toFixed(1)+' L · £'+e.total.toFixed(2)+' <span class="mut">('+(e.total/e.l*100).toFixed(1)+'p'+(e.odo?' · '+e.odo+' mi':'')+(e.station?' · '+esc(e.station):'')+(e.full?'':' · part fill')+')</span></span><button class="lb" data-fld="'+e.id+'" aria-label="Delete this fill-up">✕</button></div>').join('')
+    +((S.fuelLog||[]).length?'<button class="btn sec" id="flCsv" style="margin-top:8px">Export fuel log (CSV)</button>':'');
+  $('flSum').querySelectorAll('[data-flp]').forEach(b=>b.onclick=()=>{flPeriod=b.dataset.flp;renderFuelLog();});
+  $('flList').querySelectorAll('[data-fld]').forEach(b=>b.onclick=()=>{if(!confirm('Delete this fill-up?'))return;S.fuelLog=S.fuelLog.filter(e=>e.id!==b.dataset.fld);save();renderFuelLog();});
+  if($('flCsv'))$('flCsv').onclick=exportFuelCsv;}
+$('flAdd').onclick=()=>{const l=parseFloat($('flL').value),ppl=parseFloat($('flPpl').value),tot=parseFloat($('flTot').value),odo=parseInt($('flOdo').value),date=$('flDate').value;
+  if(!date){toast('Pick the date.');return;}if(!(l>0&&l<=1000)){toast('Litres must be between 1 and 1000.');return;}
+  let total=tot>0?tot:(ppl>0?l*ppl/100:NaN);if(!(total>0)){toast('Enter the price per litre or the total cost.');return;}
+  const p=total/l*100;if(p<50||p>400){toast('That works out at '+p.toFixed(1)+'p a litre. Check the numbers.');return;}
+  const L=S.fuelLog=S.fuelLog||[];const lastOdo=L.filter(e=>e.odo&&e.date<=date).sort((a,b)=>b.odo-a.odo)[0];
+  if(odo>0&&lastOdo&&odo<lastOdo.odo&&!confirm('The odometer is lower than on '+lastOdo.date+' ('+lastOdo.odo+' mi). Save anyway?'))return;
+  L.push({id:'f'+Date.now().toString(36),date,l:Math.round(l*100)/100,total:Math.round(total*100)/100,odo:odo>0?odo:null,full:$('flFull').checked,station:$('flSt').value.trim()||null});save();
+  delete S.flPrefill;save();['flL','flPpl','flTot','flOdo','flSt'].forEach(id=>$(id).value='');flDefaults();renderFuelLog();toast('Fill-up saved: £'+total.toFixed(2),2000);};
+function exportFuelCsv(){const rows=[['date','litres','total_gbp','pence_per_litre','odometer_miles','full_tank','where']].concat((S.fuelLog||[]).slice().sort((a,b)=>a.date.localeCompare(b.date)).map(e=>[e.date,e.l,e.total.toFixed(2),(e.total/e.l*100).toFixed(1),e.odo||'',e.full?'yes':'no',(e.station||'').replace(/"/g,"'")]));
+  const csv=rows.map(r=>r.map(v=>/[",]/.test(String(v))?'"'+v+'"':v).join(',')).join('\n');const f=new File([csv],'horsebox-fuel-log.csv',{type:'text/csv'});
+  if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f],title:'Horsebox fuel log'}).catch(()=>{});
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();}}
 /* ---------- horses ---------- */
 function renderHorses(){const L=S.horses||[];
   $('horseList').innerHTML=L.length?L.map(x=>'<div class="row card" style="padding:10px 12px;margin-top:6px"><span><b>'+esc(x.name)+'</b> <span class="mut small">'+x.kg+' kg</span></span><button class="lb" data-del="'+x.id+'" aria-label="Remove '+esc(x.name)+'">Remove</button></div>').join(''):'<div class="small mut">No horses added yet. Until you add them, trips use the average horse weight above.</div>';
@@ -1498,7 +1575,8 @@ function tilesFor(r){const out=new Map(),R2=Math.PI/180;
   let la1=90,la2=-90,lo1=180,lo2=-180;r.coords.forEach(c=>{la1=Math.min(la1,c[0]);la2=Math.max(la2,c[0]);lo1=Math.min(lo1,c[1]);lo2=Math.max(lo2,c[1]);});
   for(const z of[10,11,12]){const[x1,y1]=t(la2+0.05,lo1-0.07,z),[x2,y2]=t(la1-0.05,lo2+0.07,z);for(let x=x1;x<=x2;x++)for(let y=y1;y<=y2;y++)add(z,x,y);}
   return[...out.values()];}
-async function appCached(){try{return !!(await caches.match('./index.html'))&&!!(await caches.match('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'));}catch(e){return false;}}
+const APP_FILES=['./index.html','./manifest.webmanifest','./icon-180.png','./icon-512.png','https://unpkg.com/leaflet@1.9.4/dist/leaflet.css','https://unpkg.com/leaflet@1.9.4/dist/leaflet.js','https://unpkg.com/leaflet-rotate@0.6.2/dist/leaflet-rotate.js'];
+async function appCached(){try{for(const u of APP_FILES)if(!(await caches.match(u)))return false;return true;}catch(e){return false;}}
 let offBusy=false,offState='none';
 /* ---------- Journey readiness: one pre-departure summary ---------- */
 function renderReady(){const box=$('readyBox'),r=routes[selIdx];if(!box)return;if(!r||!routes.to){box.style.display='none';return;}
@@ -1507,7 +1585,7 @@ function renderReady(){const box=$('readyBox'),r=routes[selIdx];if(!box)return;i
   const closed=(r.incidents||[]).filter(x=>x.closed).length,why=canDrive(r);
   const row=(k,v,st)=>'<div class="row small" style="padding:6px 0;border-top:1px solid var(--line2);gap:10px"><span class="mut">'+k+'</span><span style="text-align:right;color:'+(st==='ok'?'var(--ok)':st==='warn'?'var(--warn)':st==='bad'?'var(--bad)':'var(--txt)')+'">'+v+'</span></div>';
   const w=pf.cur?(pf.cur/1000).toFixed(1)+' t of '+(pf.gross/1000).toFixed(pf.gross%1000?1:0)+' t max':'Weight unknown';
-  const off=offState==='complete'?['Downloaded','ok']:offState==='partial'?['Partly downloaded','warn']:['Not downloaded','warn'];
+  const off=offState==='complete'?['Ready','ok']:offState==='partial'?['Partial: some areas missing','warn']:['Unavailable (not downloaded)','warn'];
   box.innerHTML='<div class="row"><b>Journey readiness</b><span class="small '+(why?'':'mut')+'" style="'+(why?'color:var(--bad)':'')+'">'+(why?'Not ready':'Check before you go')+'</span></div>'
     +row('Destination',esc(routes.to.name)+' · '+kind)
     +row('Journey',fmtDur(r.dur)+' · '+fmtDist(r.len))
@@ -1526,8 +1604,12 @@ async function renderOffline(){const box=$('offBox'),r=routes[selIdx];if(!r||!('
   const app=await appCached();let map=offlineFor(r),have=map?await checkTrip():0;if(r!==routes[selIdx])return;const n=tilesFor(r).length,mb=Math.max(1,Math.round(n*0.02));
   if(map&&have<S.offline.tiles*0.9){S.offline.status='missing';map=false;}else if(map)S.offline.status=have>=S.offline.need?'complete':'partial';
   offState=map?S.offline.status:'none';renderReady();
-  const tick=(ok,t)=>'<span style="color:'+(ok?'var(--ok)':'var(--mut)')+'">'+(ok?'✓':'○')+' '+t+'</span>';
-  box.innerHTML='<div class="row"><b>No-signal ready</b><span class="small">'+tick(app,'App')+' &nbsp;'+tick(!!S.plan,'Route')+' &nbsp;'+tick(map,'Map')+'</span></div>'
+  const tick=(st,t)=>{const c={ready:['var(--ok)','✓'],partial:['var(--warn)','◐'],none:['var(--mut)','○']}[st];return '<span style="color:'+c[0]+'">'+c[1]+' '+t+'</span>';};
+  const mapSt=map?(S.offline.status==='complete'?'ready':'partial'):'none',all=app&&!!S.plan&&mapSt==='ready';
+  const head=all?'<b style="color:var(--ok)">No signal: Ready</b>':(app&&S.plan&&mapSt==='partial')?'<b style="color:var(--warn)">No signal: Partial</b>':'<b>No signal: Unavailable</b>';
+  box.innerHTML='<div class="row">'+head+'<span class="small">'+tick(app?'ready':'none','App')+' &nbsp;'+tick(S.plan?'ready':'none','Route')+' &nbsp;'+tick(mapSt,'Map')+'</span></div>'
+    +(map?'<div class="small mut" style="margin-top:4px">Downloaded '+new Date(S.offline.at).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' · '+have+' of '+S.offline.need+' map pieces</div>':'')
+    +(app?'':'<div class="small" style="color:var(--warn);margin-top:4px">Some app files aren\'t saved on the phone yet. Close and reopen the app once with signal.</div>')
     +(map?'<div class="small mut" style="margin-top:6px">'+(S.offline.status==='partial'?'<b style="color:var(--warn)">Partly saved: '+have+' of '+S.offline.need+' map pieces.</b> Some areas may be blank. Download again on better signal. ':'Map along this route is saved on the phone ('+have+' pieces). ')+'Saved in the '+(S.offline.look||'night')+' look: with no signal the map stays in that look. Kept for 7 days. Guidance, voice and the speed sign work without signal; traffic, re-routes and fuel prices need signal.</div>'
         +(S.offline.status==='partial'?'<button class="btn sec" id="offBtn" style="margin-top:8px">Download again</button>':'')
       :(S.offline&&S.offline.status==='missing'&&S.offline.sig===routeSig(r)?'<div class="small" style="color:var(--warn);margin-top:6px"><b>The saved map was cleared by the phone.</b> Download it again.</div>':'')+'<div class="small mut" style="margin-top:6px">Save the map along this route so it still shows if you lose signal. About '+n+' map pieces (~'+mb+' MB): best on Wi-Fi. Uses your free HERE allowance.</div><button class="btn sec" id="offBtn" style="margin-top:8px">'+(S.apiKey?'Download map for no signal':'Needs your HERE key (Truck tab)')+'</button>');
@@ -1537,8 +1619,8 @@ async function downloadTrip(r){if(offBusy)return;const list=tilesFor(r),u=usageN
   if(navigator.connection&&navigator.connection.type==='cellular'&&!confirm('You seem to be on mobile data. Download about '+Math.round(list.length*0.02)+' MB?'))return;
   offBusy=true;const b=$('offBtn');let done=0,fail=0,bytes=0;const st=isDay()?'explore.day':'explore.night',name=TRIP_PREFIX+'-'+Date.now();
   try{const c=await caches.open(name); // new download goes into its own store; the old map stays until this one succeeds
-    const one=async([z,x,y])=>{const url='https://maps.hereapi.com/v3/base/mc/'+z+'/'+x+'/'+y+'/png8?style='+st+'&size=512&apiKey='+encodeURIComponent(S.apiKey);
-      try{countUse('tiles');const res=await fetch(url);if(!res.ok)throw 0;const bl=await res.blob();bytes+=bl.size;await c.put('https://hbnav.trip/'+z+'/'+x+'/'+y,new Response(bl,{headers:{'Content-Type':res.headers.get('Content-Type')||'image/png','X-Saved-At':String(Date.now())}}));}catch(e){fail++;}
+    const one=async([z,x,y])=>{const url='https://maps.hereapi.com/v3/base/mc/'+z+'/'+x+'/'+y+'/png8?style='+st+'&size=512&hbdl=1&apiKey='+encodeURIComponent(S.apiKey);
+      try{countUse('tiles');const res=await fetch(url,{cache:'no-store'});if(!res.ok)throw 0;const bl=await res.blob();bytes+=bl.size;await c.put('https://hbnav.trip/'+z+'/'+x+'/'+y,new Response(bl,{headers:{'Content-Type':res.headers.get('Content-Type')||'image/png','X-Saved-At':String(Date.now())}}));}catch(e){fail++;}
       done++;if(b)b.textContent='Downloading… '+Math.round(done/list.length*100)+'%';};
     for(let i=0;i<list.length;i+=6){await Promise.all(list.slice(i,i+6).map(one));if(r!==routes[selIdx]&&!N)throw new Error('cancelled');}
     const got=(await c.keys()).length;
