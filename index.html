@@ -552,9 +552,9 @@ async function renderFuel(){const box=$('fuelBox'),r=routes[selIdx],my=++fuelRun
   const list=all.slice().sort((a,b)=>((a.off<ON?0:1)-(b.off<ON?0:1))||key(a,b)).slice(0,5);
   if(!list.length){box.innerHTML='<div class="small mut">No diesel prices within a mile of this route.'+(outside?' Prices only cover the South West (Cornwall to Dorset and Somerset).':'')+'</div>';box.style.display='block';return;}
   const age=agoTxt(j.updated),old=Date.now()-Date.parse(j.updated)>6*3600e3;
-  const sb=(k,t)=>'<button class="chip" data-fsort="'+k+'" aria-pressed="'+(srt===k)+'" style="min-height:36px;border:1.5px solid '+(srt===k?'var(--acc)':'var(--line)')+';background:'+(srt===k?'var(--acc)':'var(--in)')+';color:'+(srt===k?'#0E1116':'var(--txt)')+';font-weight:'+(srt===k?700:500)+'">'+t+'</button>';
+  const sb=(k,t)=>'<button class="chip" data-fsort="'+k+'" aria-pressed="'+(srt===k)+'" style="min-height:32px;padding:4px 10px;font-size:13px;white-space:nowrap;flex:1 1 0;justify-content:center;border:1.5px solid '+(srt===k?'var(--acc)':'var(--line)')+';background:'+(srt===k?'var(--acc)':'var(--in)')+';color:'+(srt===k?'#0E1116':'var(--txt)')+';font-weight:'+(srt===k?700:500)+'">'+t+'</button>';
   let lastGrp=null;
-  box.innerHTML='<div class="row"><b>Diesel on your route</b></div><div class="chips" style="margin:8px 0 4px">'+sb('price','Cheapest')+sb('near','Nearest to route')+sb('soon','First on the way')+'</div>'+list.map((x,i)=>{const st=x.st,on=fuelStop&&fuelStop.id===st.id;
+  box.innerHTML='<div class="row"><b>Diesel on your route</b></div><div class="chips" style="margin:8px 0 4px;flex-wrap:nowrap;gap:6px">'+sb('price','Cheapest')+sb('near','Nearest')+sb('soon','First on way')+'</div>'+list.map((x,i)=>{const st=x.st,on=fuelStop&&fuelStop.id===st.id;
     const grp=x.off<ON?'On your route':'Short detour off the route';const hd=grp!==lastGrp?'<div class="small" style="font-weight:700;letter-spacing:.5px;color:var(--sub);margin-top:8px;text-transform:uppercase">'+grp+'</div>':'';lastGrp=grp;
     return hd+'<div class="row" style="padding:10px 0;border-top:1px solid var(--line2);gap:10px;align-items:center"><div style="flex:1;min-width:0"><div><b style="font-size:18px">'+x.dz.p.toFixed(1)+'p</b> <span>'+esc(st.brand||st.name)+'</span>'+(st.hgv?' <span class="chip">HGV</span>':'')+(st.mway?' <span class="chip">Motorway</span>':'')+'</div>'
       +'<div class="small mut">'+esc(st.name)+(st.pc?' · '+esc(st.pc):'')+'</div><div class="small mut">'+fmtDist(x.along*r.scale)+' along · '+(x.off<ON?'on the route':'about '+Math.round(x.off/1609*10)/10+' mi from the route in a straight line')+(x.dz.at?' · price '+agoTxt(x.dz.at):'')+'</div>'
@@ -801,9 +801,14 @@ function renderFavs(){
   const list=[];if(S.home)list.push({name:'Home',lat:S.home.lat,lng:S.home.lng,k:'home'});S.venues.forEach(v=>list.push(Object.assign({},venueDest(v),{name:v.name,venueId:v.id,k:'venue'})));
   (S.recents||[]).forEach(r=>{if(!list.some(x=>x.name===r.name))list.push(Object.assign({},r,{k:'recent'}));});
   const ic={home:'⌂ ',venue:'★ ',recent:'↺ '};
-  $('favChips').innerHTML=list.map((f,i)=>'<button class="chip '+(f.k==='recent'?'':'w')+'" style="border:none;min-height:36px'+(f.k==='recent'?';background:var(--chip);color:var(--sub)':'')+'" data-i="'+i+'">'+ic[f.k]+esc(f.name)+'</button>').join('')
+  const rec=list.map((f,i)=>[f,i]).filter(([f])=>f.k==='recent');
+  $('favChips').innerHTML=(rec.length?'<div style="flex:1 1 100%;position:relative"><select id="recentSel" aria-label="Recent places" style="width:100%;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--in);color:var(--sub);padding:0 34px 0 12px;font-size:15px;-webkit-appearance:none;appearance:none">'
+      +'<option value="" selected>↺ Recent places ('+rec.length+')</option>'+rec.map(([f,i])=>'<option value="'+i+'">'+esc(f.name.length>48?f.name.slice(0,46)+'…':f.name)+'</option>').join('')+'</select><span style="position:absolute;right:14px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--sub);font-size:12px">▼</span></div>':'')
+    +list.map((f,i)=>f.k==='recent'?'':'<button class="chip w" style="border:none;min-height:36px" data-i="'+i+'">'+ic[f.k]+esc(f.name)+'</button>').join('')
     +'<button class="chip" id="addShowChip" style="border:none;min-height:36px;background:var(--chip);color:var(--acc)">+ Add show</button>';
-  $('favChips').querySelectorAll('button[data-i]').forEach(b=>{b.onclick=()=>{const f=list[+b.dataset.i];toSel=f;compTarget=f.venueId?{venueId:f.venueId}:null;$('toIn').value=f.name;$('toSug').innerHTML='';invalidateRoute();};});
+  const pick=f=>{toSel=f;compTarget=f.venueId?{venueId:f.venueId}:null;$('toIn').value=f.name;$('toSug').innerHTML='';invalidateRoute();};
+  $('favChips').querySelectorAll('button[data-i]').forEach(b=>{b.onclick=()=>pick(list[+b.dataset.i]);});
+  const rs=$('recentSel');if(rs)rs.onchange=()=>{if(rs.value!=='')pick(list[+rs.value]);rs.value='';};
   $('addShowChip').onclick=()=>{show('shows');$('newCompBtn').onclick();};
 }
 function addRecent(t){if(!t||t.venueId||t.name==='Home'||t.name==='My location')return;S.recents=[{name:t.name,lat:t.lat,lng:t.lng}].concat((S.recents||[]).filter(r=>r.name!==t.name)).slice(0,5);save();renderFavs();}
