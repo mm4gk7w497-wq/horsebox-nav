@@ -1,0 +1,21 @@
+name: CSV probe
+on:
+  push:
+    paths: ['tools/csv_probe.py', '.github/workflows/csvprobe.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/csv_probe.py
+      - name: Publish result
+        if: always()
+        run: |
+          [ -f csv_status.json ] || echo '{"error":"probe did not run"}' > csv_status.json
+          mkdir /tmp/p && cp csv_status.json /tmp/p/ && cd /tmp/p
+          git init -q -b csv-status && git config user.name fuel-bot && git config user.email fuel-bot@users.noreply.github.com
+          git add . && git commit -qm probe && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" csv-status
