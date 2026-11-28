@@ -215,6 +215,7 @@ textarea{background:var(--in);border:1px solid var(--line);border-radius:10px;pa
     <button id="pMeBtn" aria-label="Centre the map on me" style="position:absolute;bottom:22px;right:8px;z-index:600;width:44px;height:44px;border-radius:22px;border:1px solid var(--line);background:rgba(var(--g),.88);display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F2F4F7" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button></div>
   <div id="routes" style="margin-top:12px"></div>
   <div id="fuelBox" class="card" style="margin-top:10px;display:none"></div>
+  <div id="readyBox" class="card" style="display:none;margin-top:10px"></div>
   <button class="btn" id="startBtn" style="display:none">Start drive</button>
   <button class="btn sec" id="simBtn" style="display:none;margin-top:10px">Test drive (simulated)</button>
   <button class="btn sec" id="remBtn" style="display:none;margin-top:10px">Remember this route</button>
@@ -533,7 +534,7 @@ let fuelRun=0;
 async function renderFuel(){const box=$('fuelBox'),r=routes[selIdx],my=++fuelRun;if(!r){box.style.display='none';return;}
   const j=await loadFuel();if(r!==routes[selIdx]||my!==fuelRun)return;if(!j){box.style.display='none';return;}
   const ageH=(Date.now()-Date.parse(j.updated))/3600e3;
-  if(!(ageH<48)){box.innerHTML='<div class="small mut"><b>Diesel prices are more than 2 days old, so they\'re hidden.</b> Open your Mac for a few minutes to update them.</div>';box.style.display='block';return;}
+  if(!fuelFresh(j)){box.innerHTML='<div class="small mut"><b>Diesel prices are more than 2 days old, so they\'re hidden.</b> Open your Mac for a few minutes to update them.</div>';box.style.display='block';return;}
   const B=[49.85,51.75,-6.5,-1.6],outside=r.coords.some(c=>c[0]<B[0]||c[0]>B[1]||c[1]<B[2]||c[1]>B[3]);
   const all=fuelAlong(r,j);const list=all.slice().sort((a,b)=>a.dz.p-b.dz.p||a.off-b.off).slice(0,4);
   if(!list.length){box.innerHTML='<div class="small mut">No diesel prices within a mile of this route.'+(outside?' Prices only cover the South West (Cornwall to Dorset and Somerset).':'')+'</div>';box.style.display='block';return;}
@@ -547,13 +548,15 @@ async function renderFuel(){const box=$('fuelBox'),r=routes[selIdx],my=++fuelRun
   box.style.display='block';
   box.querySelectorAll('[data-fs]').forEach(b=>b.onclick=()=>{const x=list[+b.dataset.fs];setFuelStop(fuelStop&&fuelStop.id===x.st.id?null:{id:x.st.id,lat:x.st.lat,lng:x.st.lng,name:(x.st.brand||x.st.name)+' '+x.dz.p.toFixed(1)+'p'});});
   if(pmap)list.forEach(x=>pLayers.push(L.marker([x.st.lat,x.st.lng],{icon:L.divIcon({className:'',html:'<div style="background:#0E1116;color:#FFB020;border:2px solid #FFB020;border-radius:8px;padding:1px 5px;font:700 12px system-ui;white-space:nowrap">⛽ '+x.dz.p.toFixed(1)+'</div>',iconSize:[60,22],iconAnchor:[30,11]})}).addTo(pmap)));}
-async function setFuelStop(stop){if(!routes.length||!routes.to)return;const keep={from:routes.from,to:routes.to,dep:routes.dep,arriveBy:routes.arriveBy,late:routes.late,comp:routes.comp};
-  fuelStop=stop;$('planErr').textContent='';const gen=planGen,before=routes[selIdx];
-  try{const rs=await getRoutes(keep.from,[keep.to.lat,keep.to.lng],keep.dep,true,null,null,stop);if(gen!==planGen||!routes.length)return;
-    if(stop&&before&&rs[0])stop.extraMin=Math.max(0,Math.round((rs[0].dur-before.dur)/60)),stop.extraM=Math.max(0,rs[0].len-before.len);routes=rs;Object.assign(routes,keep);selIdx=0;drawRoutes();
+let fsGen=0;
+async function setFuelStop(stop){if(!routes.length||!routes.to)return;const my=++fsGen;const keep={from:routes.from,to:routes.to,dep:routes.dep,arriveBy:routes.arriveBy,late:routes.late,comp:routes.comp,base:routes.base};
+  fuelStop=stop;$('planErr').textContent='';const gen=planGen;
+  try{const rs=await getRoutes(keep.from,[keep.to.lat,keep.to.lng],keep.dep,true,null,null,stop);if(gen!==planGen||my!==fsGen||!routes.length)return;
+    if(stop&&keep.base&&rs[0]){stop.extraMin=Math.max(0,Math.round((rs[0].dur-keep.base.dur)/60));stop.extraM=Math.max(0,rs[0].len-keep.base.len);}routes=rs;Object.assign(routes,keep);selIdx=0;drawRoutes();
     toast(stop?'Fuel stop added: '+stop.name:'Fuel stop removed',2500);}
-  catch(e){fuelStop=null;$('planErr').textContent=e.message;}}
-function drawDriveFuel(r){if(dFuel){dmap.removeLayer(dFuel);dFuel=null;}if(!fuelData||!fuelData.j)return;
+  catch(e){if(my!==fsGen)return;fuelStop=null;$('planErr').textContent=e.message;}}
+function fuelFresh(j){return !!(j&&j.updated&&(Date.now()-Date.parse(j.updated))<48*3600e3);}
+function drawDriveFuel(r){if(dFuel){dmap.removeLayer(dFuel);dFuel=null;}if(!fuelData||!fuelFresh(fuelData.j))return;
   const list=fuelAlong(r,fuelData.j,1000).sort((a,b)=>a.dz.p-b.dz.p).slice(0,8);dFuel=L.layerGroup(list.map(x=>L.marker([x.st.lat,x.st.lng],{icon:L.divIcon({className:'',html:'<div style="background:#0E1116;color:#FFB020;border:2px solid #FFB020;border-radius:8px;padding:1px 5px;font:700 13px system-ui;white-space:nowrap">⛽ '+x.dz.p.toFixed(1)+'</div>',iconSize:[64,24],iconAnchor:[32,12]})}))).addTo(dmap);}
 /* ---------- usual (remembered) routes per venue ---------- */
 function venueOf(to){if(!to)return null;return S.venues.find(v=>v.id===to.venueId)||S.venues.find(v=>v.name===to.name)||null;}
@@ -615,7 +618,7 @@ async function carViolations(coords){
   }
   return [...out].slice(0,4);
 }
-function savePlan(){try{const r=routes[selIdx];if(!r)return;S.plan={at:r.calcAt||Date.now(),r:JSON.parse(JSON.stringify(r,(k,v)=>k==='said'?undefined:v)),to:routes.to,from:routes.from,comp:routes.comp||null,avoids:routes.avoids||null};save();}catch(e){}}
+function savePlan(){try{const r=routes[selIdx];if(!r)return;S.plan={at:r.calcAt||Date.now(),r:JSON.parse(JSON.stringify(r,(k,v)=>k==='said'?undefined:v)),to:routes.to,from:routes.from,comp:routes.comp||null,avoids:routes.avoids||null,stop:fuelStop||null};save();}catch(e){}}
 function restorePlan(){
   const p=S.plan;if(!p||!p.r||Date.now()-p.at>36*3600e3)return;
   const n=$('savedNote');n.style.display='block';
@@ -624,7 +627,7 @@ function restorePlan(){
   $('useSaved').onclick=()=>useSavedPlan(p);
 }
 function useSavedPlan(p){
-  try{p.r.actions.forEach(a=>a.said={});routes=[p.r];routes.to=p.to;routes.from=p.from;routes.comp=p.comp;routes.avoids=p.avoids;selIdx=0;carSum=null;toSel=p.to;compTarget=p.comp;$('toIn').value=p.to?p.to.name:'';
+  try{p.r.actions.forEach(a=>a.said={});routes=[p.r];routes.to=p.to;routes.from=p.from;routes.comp=p.comp;routes.avoids=p.avoids;selIdx=0;carSum=null;toSel=p.to;compTarget=p.comp;fuelStop=p.stop||null;$('toIn').value=p.to?p.to.name:'';
     drawRoutes();['startBtn','simBtn','clearBtn'].forEach(id=>$(id).style.display='flex');
     const n=$('savedNote');n.textContent='Using the saved route from '+fmtClock(new Date(p.at))+'. Traffic and restrictions may be out of date.';n.style.display='block';}catch(e){}
 }
@@ -794,7 +797,7 @@ async function planRoute(){
   try{
     if(!toSel)throw new Error('Pick a destination from the list.');
     if(!truckReady())throw new Error('Enter your horsebox height, width and length on the Truck tab first.');
-    if(isLand()){renderTrip();const pb=loadProblem(S.truck.cur);if(pb)throw new Error(pb);}
+    if(isLand()){renderTrip();const pb=loadProblem(S.truck.cur);if(pb)throw new Error(pb);S.truck.confirmedAt=Date.now();save();}
     else if(!await confirmLoad(toSel.name)){planRunning--;if(!planRunning){btn.disabled=false;btn.textContent='Find lorry route';}return;}
     live();const want={to:toSel,from:fromSel,dv:$('depIn').value,mode:timeMode,rmode:S.prefs.rmode};
     let from;
@@ -815,7 +818,8 @@ async function planRoute(){
     if(want.to!==toSel||want.from!==fromSel||want.dv!==$('depIn').value||want.mode!==timeMode||want.rmode!==S.prefs.rmode)throw new Error(STALE);
     if(us&&!us.skip){if(us.r&&!us.why)all=[us.r].concat(rs);else{if(us.r)all=rs.concat(us.r);umsg='Your usual route isn\'t the best choice today: '+us.why+'. Showing the best lorry route now.';}}
     else if(us&&us.skip)umsg='You have a usual route for this venue, but '+us.why+', so it isn\'t used.';
-    routes=all;routes.usualMsg=umsg;carSum=cs;selIdx=0;routes.from=from;routes.to=toSel;routes.dep=dep;routes.arriveBy=arriveBy;routes.late=late;routes.comp=compTarget;addRecent(toSel);
+    const b0=rs.find(r=>!r.critical)||rs[0];
+    routes=all;routes.base=fuelStop?null:{dur:b0.dur,len:b0.len};routes.usualMsg=umsg;carSum=cs;selIdx=0;routes.from=from;routes.to=toSel;routes.dep=dep;routes.arriveBy=arriveBy;routes.late=late;routes.comp=compTarget;addRecent(toSel);
     S.last={from:fromSel,to:toSel};save();
     drawRoutes();$('savedNote').style.display='none';
     if(cs&&cs.coords&&(rs[0].dur-cs.d>60||Math.abs(rs[0].len-cs.l)>cs.l*0.03)){const myRoutes=routes;carViolations(cs.coords).then(a=>{if(routes===myRoutes&&a.length){routes.avoids=a;drawRoutes(true);}}).catch(()=>{});}
@@ -845,7 +849,7 @@ function drawRoutes(noFit){
   savePlan();updateReady();$('v-plan').classList.add('hasRoute');document.documentElement.classList.add('hasroute');
   (s.incidents||[]).forEach(x=>{if(x.offset==null)return;const c=s.coords[Math.min(x.offset,s.coords.length-1)];
     pLayers.push(L.marker(c,{icon:L.divIcon({className:'',html:'<div class="hz'+(x.closed||x.crit==='critical'?' b':'')+'">!</div>',iconSize:[26,26],iconAnchor:[13,13]}),title:x.label}).addTo(pmap).bindPopup(esc(x.label)+(x.text?'<br>'+esc(x.text):'')));});
-  setTimeout(renderSum,0);renderFuel();renderOffline();
+  setTimeout(renderSum,0);renderFuel();renderOffline();renderReady();
   const why=canDrive(s);const sb=$('startBtn');
   sb.textContent=why?(s.critical?'Can\'t drive this route':'Plan again to drive'):'Start drive';sb.style.opacity=why?'.55':'1';
   $('planErr').textContent=why&&!s.critical?why:(routes.every(r=>r.critical)?'Every route HERE found has a restriction for your lorry. Don\'t rely on these routes. Check another way or plan from a different start.':'');
@@ -1016,10 +1020,16 @@ function curSpan(){const s=N.r.spans;let cur=null;for(const x of s){if(x.offset<
 /* UK national limits for goods vehicles over 7.5 t maximum laden weight (gov.uk/speed-limits):
    England & Wales: single 50, dual 60, motorway 60.  Scotland: single 40, dual 50, motorway 60.
    Signed lower limits always apply. Road type comes from HERE street attributes when available. */
-function inScotland(p){if(!p)return false;const[la,lo]=p;if(la<54.6)return false;if(la>55.82)return true;return la>54.98+(lo+3.07)*((55.81-54.98)/(3.07-2.03));}
+// England–Scotland border, west (Solway) to east (north of Berwick), as [longitude, latitude]
+const BORDER=[[-3.07,54.98],[-2.96,55.05],[-2.86,55.09],[-2.68,55.17],[-2.48,55.33],[-2.33,55.42],[-2.22,55.50],[-2.20,55.64],[-2.15,55.72],[-2.03,55.81]];
+function inScotland(p){if(!p)return false;const[la,lo]=p;if(la<54.9)return false;if(la>55.9)return true;
+  if(lo<=BORDER[0][0])return la>54.97;if(lo>=BORDER[BORDER.length-1][0])return la>55.81;
+  for(let i=1;i<BORDER.length;i++){const[a,b]=[BORDER[i-1],BORDER[i]];if(lo<=b[0]){return la>a[1]+(lo-a[0])/(b[0]-a[0])*(b[1]-a[1]);}}return false;}
 function vehicleLimit(road,sp,pos){
-  const pf=(N&&N.profile)||profileNow();vehicleLimit.est=false;if(!(pf.gross>7500))return road;
+  const pf=(N&&N.profile)||profileNow();vehicleLimit.est=false;
   const at=(sp&&sp.streetAttributes)||[];const mway=at.includes('motorway');const dual=mway||at.includes('dividedRoad')||at.includes('controlledAccess');
+  if(!(pf.gross>7500)){ // goods vehicles up to 7.5 t: single 50, dual 60, motorway 70 (all of GB)
+    let c;if(mway)c=70;else if(dual)c=60;else if(at.length)c=50;else{c=road>=70?60:50;vehicleLimit.est=road>c;return Math.min(road,c);}return Math.min(road,c);}
   const sc=inScotland(pos);let cap;
   if(mway)cap=60;else if(dual)cap=sc?50:60;else if(at.length)cap=sc?40:50;
   else{cap=road>=70?(sc?50:60):(sc?40:50);vehicleLimit.est=road>cap;return Math.min(road,cap);}  // no road type: assume the lower limit
@@ -1090,7 +1100,7 @@ function endDrive(arrived){
 let planGen=0,planRunning=0;const STALE='__stale__';
 function invalidateRoute(){
   if(N)return;planGen++;
-  if(!routes.length)return;fuelStop=null;$('fuelBox').style.display='none';$('offBox').style.display='none';
+  if(!routes.length)return;fuelStop=null;$('fuelBox').style.display='none';$('offBox').style.display='none';$('readyBox').style.display='none';
   routes=[];selIdx=0;carSum=null;delete S.plan;save();
   if(pmap){pLayers.forEach(l=>pmap.removeLayer(l));}pLayers=[];
   $('routes').innerHTML='';['startBtn','simBtn','favBtn','clearBtn','remBtn'].forEach(id=>$(id).style.display='none');
@@ -1098,7 +1108,7 @@ function invalidateRoute(){
   $('planErr').textContent='Trip changed. Tap Find lorry route to plan it again.';
 }
 function clearPlan(){
-  fuelStop=null;$('fuelBox').style.display='none';$('offBox').style.display='none';routes=[];selIdx=0;compTarget=null;carSum=null;toSel=null;fromSel=null;S.last=null;save();
+  fuelStop=null;$('fuelBox').style.display='none';$('offBox').style.display='none';$('readyBox').style.display='none';routes=[];selIdx=0;compTarget=null;carSum=null;toSel=null;fromSel=null;S.last=null;save();
   if(pmap){pLayers.forEach(l=>pmap.removeLayer(l));}pLayers=[];
   if(dmap&&dRoute){dmap.removeLayer(dRoute);dRoute=null;}
   $('routes').innerHTML='';$('planErr').textContent='';$('toIn').value='';$('fromIn').value='';$('depIn').value='';$('toSug').innerHTML='';$('fromSug').innerHTML='';
@@ -1178,7 +1188,7 @@ function confirmLoad(dest,okText){
     lsRefresh();$('loadSheet').style.display='flex';
     const done=ok=>{if(ok&&loadProblem(Math.round(parseFloat($('lsWeight').value))))return;$('loadSheet').style.display='none';
       if(ok){const x=Math.max(0,parseFloat($('lsExtra').value)||0),w=Math.round(parseFloat($('lsWeight').value));
-        t.horses=lsHorses;t.aboard=named()?lsAboard.slice():[];if(lsHorses){t.lastLoaded=lsHorses;if(named())t.lastAboard=lsAboard.slice();}t.extras=x;t.cur=w;t.curManual=lsManual;save();truckLine();if(routes.length)drawRoutes(true);}
+        t.horses=lsHorses;t.aboard=named()?lsAboard.slice():[];if(lsHorses){t.lastLoaded=lsHorses;if(named())t.lastAboard=lsAboard.slice();}t.extras=x;t.cur=w;t.curManual=lsManual;t.confirmedAt=Date.now();save();truckLine();if(routes.length)drawRoutes(true);}
       res(ok);};
     $('lsOk').onclick=()=>{if(!$('lsOk').disabled)done(true);};$('lsCancel').onclick=()=>done(false);
     $('lsEditTruck').onclick=()=>{done(false);show('truck');};
@@ -1444,7 +1454,7 @@ $('startBtn').onclick=()=>startDrive(false);
 $('simBtn').onclick=()=>startDrive(true);
 /* ---------- download a trip for no signal ---------- */
 // Map tiles along the route are kept on the phone for up to 7 days (HERE allows short-term caching).
-const TRIP_CACHE='hbnav-trip';
+const TRIP_PREFIX='hbnav-trip';
 function routeSig(r){return r?(r.calcAt||0)+'|'+r.coords.length+'|'+Math.round(r.total):'';}
 function offlineFor(r){return !!(r&&S.offline&&S.offline.sig===routeSig(r)&&Date.now()-S.offline.at<7*864e5);}
 function tilesFor(r){const out=new Map(),R2=Math.PI/180;
@@ -1457,28 +1467,57 @@ function tilesFor(r){const out=new Map(),R2=Math.PI/180;
   for(const z of[10,11,12]){const[x1,y1]=t(la2+0.05,lo1-0.07,z),[x2,y2]=t(la1-0.05,lo2+0.07,z);for(let x=x1;x<=x2;x++)for(let y=y1;y<=y2;y++)add(z,x,y);}
   return[...out.values()];}
 async function appCached(){try{return !!(await caches.match('./index.html'))&&!!(await caches.match('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'));}catch(e){return false;}}
-let offBusy=false;
+let offBusy=false,offState='none';
+/* ---------- Journey readiness: one pre-departure summary ---------- */
+function renderReady(){const box=$('readyBox'),r=routes[selIdx];if(!box)return;if(!r||!routes.to){box.style.display='none';return;}
+  const pf=r.profile||profileNow(),crit=r.critical,t=S.truck,conf=t.confirmedAt&&Date.now()-t.confirmedAt<12*3600e3;
+  const kind=r.usual?'Your usual route':r.smooth?'Smoothest':S.prefs.rmode==='short'?'Shortest':'Fastest';
+  const closed=(r.incidents||[]).filter(x=>x.closed).length,why=canDrive(r);
+  const row=(k,v,st)=>'<div class="row small" style="padding:6px 0;border-top:1px solid var(--line2);gap:10px"><span class="mut">'+k+'</span><span style="text-align:right;color:'+(st==='ok'?'var(--ok)':st==='warn'?'var(--warn)':st==='bad'?'var(--bad)':'var(--txt)')+'">'+v+'</span></div>';
+  const w=pf.cur?(pf.cur/1000).toFixed(1)+' t of '+(pf.gross/1000).toFixed(pf.gross%1000?1:0)+' t max':'Weight unknown';
+  const off=offState==='complete'?['Downloaded','ok']:offState==='partial'?['Partly downloaded','warn']:['Not downloaded','warn'];
+  box.innerHTML='<div class="row"><b>Journey readiness</b><span class="small '+(why?'':'mut')+'" style="'+(why?'color:var(--bad)':'')+'">'+(why?'Not ready':'Check before you go')+'</span></div>'
+    +row('Destination',esc(routes.to.name)+' · '+kind)
+    +row('Journey',fmtDur(r.dur)+' · '+fmtDist(r.len))
+    +(r.comfort&&r.comfort.comfort!=null?row('Comfort (guide)',r.comfort.comfort+' / 100',r.comfort.comfort>=75?'ok':r.comfort.comfort>=50?'warn':'bad'):'')
+    +row('Estimated weight',w,pf.cur&&pf.cur<=pf.gross?'ok':'bad')
+    +row('Load',conf?'Confirmed'+(t.horses?' · '+(named()&&t.aboard&&t.aboard.length?esc(aboardNames(t.aboard).join(', ')):t.horses+' horse'+(t.horses>1?'s':'')):' · empty'):'Not confirmed today',conf?'ok':'warn')
+    +row('Restrictions',crit?'Restriction reported for your lorry':'None reported for your lorry',crit?'bad':'ok')
+    +(closed?row('Road closures',closed+' on the route','bad'):'')
+    +row('No-signal map',off[0],off[1])
+    +row('Fuel stop',fuelStop?esc(fuelStop.name||'Added'):'None')
+    +(why?'<div class="small" style="color:var(--bad);margin-top:6px">'+esc(why)+'</div>':'<div class="small mut" style="margin-top:6px">"None reported" means HERE found no restriction for your lorry, not that every road is guaranteed. Follow road signs.</div>');
+  box.style.display='block';}
+async function checkTrip(){ // how many saved map pieces the phone still really has (iOS can clear storage)
+  if(!S.offline||!S.offline.cache)return 0;try{if(!(await caches.has(S.offline.cache)))return 0;return (await (await caches.open(S.offline.cache)).keys()).length;}catch(e){return 0;}}
 async function renderOffline(){const box=$('offBox'),r=routes[selIdx];if(!r||!('caches' in window)){box.style.display='none';return;}
-  const app=await appCached();if(r!==routes[selIdx])return;const map=offlineFor(r),n=tilesFor(r).length,mb=Math.max(1,Math.round(n*0.02));
+  const app=await appCached();let map=offlineFor(r),have=map?await checkTrip():0;if(r!==routes[selIdx])return;const n=tilesFor(r).length,mb=Math.max(1,Math.round(n*0.02));
+  if(map&&have<S.offline.tiles*0.9){S.offline.status='missing';map=false;}else if(map)S.offline.status=have>=S.offline.need?'complete':'partial';
+  offState=map?S.offline.status:'none';renderReady();
   const tick=(ok,t)=>'<span style="color:'+(ok?'var(--ok)':'var(--mut)')+'">'+(ok?'✓':'○')+' '+t+'</span>';
   box.innerHTML='<div class="row"><b>No-signal ready</b><span class="small">'+tick(app,'App')+' &nbsp;'+tick(!!S.plan,'Route')+' &nbsp;'+tick(map,'Map')+'</span></div>'
-    +(map?'<div class="small mut" style="margin-top:6px">Map along this route is saved on the phone ('+S.offline.tiles+' pieces). Kept for 7 days. Guidance, voice and the speed sign work without signal; traffic, re-routes and fuel prices need signal.</div>'
-      :'<div class="small mut" style="margin-top:6px">Save the map along this route so it still shows if you lose signal. About '+n+' map pieces (~'+mb+' MB): best on Wi-Fi. Uses your free HERE allowance.</div><button class="btn sec" id="offBtn" style="margin-top:8px">'+(S.apiKey?'Download map for no signal':'Needs your HERE key (Truck tab)')+'</button>');
+    +(map?'<div class="small mut" style="margin-top:6px">'+(S.offline.status==='partial'?'<b style="color:var(--warn)">Partly saved: '+have+' of '+S.offline.need+' map pieces.</b> Some areas may be blank. Download again on better signal. ':'Map along this route is saved on the phone ('+have+' pieces). ')+'Saved in the '+(S.offline.look||'night')+' look: with no signal the map stays in that look. Kept for 7 days. Guidance, voice and the speed sign work without signal; traffic, re-routes and fuel prices need signal.</div>'
+        +(S.offline.status==='partial'?'<button class="btn sec" id="offBtn" style="margin-top:8px">Download again</button>':'')
+      :(S.offline&&S.offline.status==='missing'&&S.offline.sig===routeSig(r)?'<div class="small" style="color:var(--warn);margin-top:6px"><b>The saved map was cleared by the phone.</b> Download it again.</div>':'')+'<div class="small mut" style="margin-top:6px">Save the map along this route so it still shows if you lose signal. About '+n+' map pieces (~'+mb+' MB): best on Wi-Fi. Uses your free HERE allowance.</div><button class="btn sec" id="offBtn" style="margin-top:8px">'+(S.apiKey?'Download map for no signal':'Needs your HERE key (Truck tab)')+'</button>');
   box.style.display='block';const b=$('offBtn');if(b){b.disabled=!S.apiKey||offBusy;b.onclick=()=>downloadTrip(r);}}
 async function downloadTrip(r){if(offBusy)return;const list=tilesFor(r),u=usageNow(),left=usageLimit('tiles')-(u.c.tiles||0);
   if(S.prefs.keepFree!==false&&list.length>left){toast('Not enough free HERE map tiles left this month ('+left+' left, '+list.length+' needed).',6000);return;}
   if(navigator.connection&&navigator.connection.type==='cellular'&&!confirm('You seem to be on mobile data. Download about '+Math.round(list.length*0.02)+' MB?'))return;
-  offBusy=true;const b=$('offBtn');let done=0,fail=0,bytes=0;const st=isDay()?'explore.day':'explore.night';
-  try{await caches.delete(TRIP_CACHE);const c=await caches.open(TRIP_CACHE);
+  offBusy=true;const b=$('offBtn');let done=0,fail=0,bytes=0;const st=isDay()?'explore.day':'explore.night',name=TRIP_PREFIX+'-'+Date.now();
+  try{const c=await caches.open(name); // new download goes into its own store; the old map stays until this one succeeds
     const one=async([z,x,y])=>{const url='https://maps.hereapi.com/v3/base/mc/'+z+'/'+x+'/'+y+'/png8?style='+st+'&size=512&apiKey='+encodeURIComponent(S.apiKey);
-      try{countUse('tiles');const res=await fetch(url);if(!res.ok)throw 0;const bl=await res.blob();bytes+=bl.size;await c.put('https://hbnav.trip/'+z+'/'+x+'/'+y,new Response(bl,{headers:{'Content-Type':res.headers.get('Content-Type')||'image/png'}}));}catch(e){fail++;}
+      try{countUse('tiles');const res=await fetch(url);if(!res.ok)throw 0;const bl=await res.blob();bytes+=bl.size;await c.put('https://hbnav.trip/'+z+'/'+x+'/'+y,new Response(bl,{headers:{'Content-Type':res.headers.get('Content-Type')||'image/png','X-Saved-At':String(Date.now())}}));}catch(e){fail++;}
       done++;if(b)b.textContent='Downloading… '+Math.round(done/list.length*100)+'%';};
     for(let i=0;i<list.length;i+=6){await Promise.all(list.slice(i,i+6).map(one));if(r!==routes[selIdx]&&!N)throw new Error('cancelled');}
-    if(fail>list.length*0.1)throw new Error(fail+' map pieces failed');
-    S.offline={sig:routeSig(r),at:Date.now(),tiles:list.length-fail,mb:Math.round(bytes/1048576)};save();toast('Map saved for no signal ('+S.offline.mb+' MB).',3000);}
-  catch(e){toast(e.message==='cancelled'?'Download stopped: the route changed.':'Download failed: '+e.message+'. Try again with better signal.',5000);}
+    const got=(await c.keys()).length;
+    if(got<list.length*0.9)throw new Error((list.length-got)+' map pieces failed');
+    const old=S.offline&&S.offline.cache;S.offline={sig:routeSig(r),at:Date.now(),tiles:got,need:list.length,cache:name,look:st==='explore.day'?'day':'night',status:got>=list.length?'complete':'partial',mb:Math.round(bytes/1048576)};save();
+    for(const k of await caches.keys())if(k.startsWith(TRIP_PREFIX)&&k!==name)await caches.delete(k);
+    toast(S.offline.status==='complete'?'Map saved for no signal ('+S.offline.mb+' MB).':'Map partly saved ('+got+' of '+list.length+'). Download again on better signal.',4000);}
+  catch(e){try{await caches.delete(name);}catch(_){}toast(e.message==='cancelled'?'Download stopped: the route changed.':'Download failed: '+e.message+'. Try again with better signal.',5000);}
   offBusy=false;renderOffline();}
-function purgeOldTrip(){if(S.offline&&Date.now()-S.offline.at>=7*864e5){delete S.offline;save();try{caches.delete(TRIP_CACHE);}catch(e){}}}
+async function purgeOldTrip(){try{const keep=S.offline&&Date.now()-S.offline.at<7*864e5?S.offline.cache:null;if(!keep&&S.offline){delete S.offline;save();}
+  for(const k of await caches.keys())if(k.startsWith(TRIP_PREFIX)&&k!==keep)await caches.delete(k);}catch(e){}}
 $('remBtn').onclick=()=>{const s=routes[selIdx];if(!s||!routes.to)return;let v=venueOf(routes.to);
   if(s.usual){if(v){delete v.route;save();}toast('Usual route forgotten. Next time you get the best route of the moment.',3000);s.usual=false;drawRoutes(true);return;}
   if(!v){$('favBtn').onclick();v=venueOf(routes.to)||S.venues[S.venues.length-1];}

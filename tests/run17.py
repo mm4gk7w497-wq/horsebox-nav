@@ -70,7 +70,7 @@ async def main():
             scSgl:vehicleLimit(60,{streetAttributes:['x']},SC),scDual:vehicleLimit(70,{streetAttributes:['dividedRoad']},SC),scMway:vehicleLimit(70,{streetAttributes:['motorway']},SC),
             carlisle:inScotland([54.89,-2.93]),gretna:inScotland([55.0,-3.07]),berwick:inScotland([55.77,-2.0]),edin:inScotland([55.95,-3.19])};
           N.profile=Object.assign({},N.profile,{gross:7000});o.light=vehicleLimit(70,{},E);N=null;return o}""")
-        exp={'sgl70':60,'dual70':60,'mway70':60,'sgl60':50,'sglAttr60':50,'l30':30,'scSgl':40,'scDual':50,'scMway':60,'carlisle':False,'gretna':True,'berwick':False,'edin':True,'light':70}
+        exp={'sgl70':60,'dual70':60,'mway70':60,'sgl60':50,'sglAttr60':50,'l30':30,'scSgl':40,'scDual':50,'scMway':60,'carlisle':False,'gretna':True,'berwick':False,'edin':True,'light':60}
         chk('5 vehicle limits',all(v[k]==exp[k] for k in exp),{k:v[k] for k in exp if v[k]!=exp[k]})
         MODE['urls']=[]; MODE['r']='sa400'; await pg.evaluate('clearPlan()'); await plan(pg)
         rq=[u for u in MODE['urls'] if 'router.hereapi.com' in u and 'transportMode=truck' in u]

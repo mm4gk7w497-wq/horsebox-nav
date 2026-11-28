@@ -1,44 +1,114 @@
-# Horsebox Nav: iPhone setup
+# Horsebox Nav
 
-The app is in four files. They go together in one folder on your website:
-`index.html`, `manifest.webmanifest`, `icon-180.png` and `icon-512.png`.
+A lorry sat-nav for a 12 t horsebox, made as an iPhone web app. Routes are checked against your height, width, length, axles and today's weight. It adds horse-comfort routing, show planning, diesel prices on the route and maps you can download for areas with no signal.
 
-## 1. Get a free HERE key (about 10 minutes)
-HERE provides the lorry routing, which checks height, width, length, weight and axles, plus the map and the place search.
-1. Go to https://platform.here.com and create a free account. It may ask for a card. Check the free monthly allowance shown when you sign up. Light personal use should stay inside it.
-2. Go to **Access Manager → Apps → Create app**, then open the app and choose **Create API key**.
-3. Copy the key. You'll paste it into the app later (step 4).
+**App address:** https://mm4gk7w497-wq.github.io/horsebox-nav/
 
-## 2. Upload to your IONOS webspace
-1. In IONOS, open **Hosting → Webspace** (or connect by FTP/SFTP).
-2. Make a folder, for example `horsebox-nav`, and upload the four files into it.
-3. Make sure the domain has SSL switched on, so the address starts with **https://**. Without it, the iPhone won't let the app use GPS.
+> Use it as a helper, not as your only guide. "No restrictions reported" means HERE found none for your lorry, not that every road is guaranteed. Always obey road signs and the real limits of your vehicle.
 
-## 3. Put it on your iPhone
-1. Open `https://YOUR-DOMAIN/horsebox-nav/` in **Safari**.
-2. Tap **Share → Add to Home Screen**. It then opens full screen like an ordinary app.
-3. When it asks to use your location, tap **Allow**.
+## 1. Install on the iPhone
+1. Open the app address above in **Safari**.
+2. Tap **Share → Add to Home Screen**. It then opens full screen like a normal app.
+3. When it asks for your location, tap **Allow**. If you blocked it earlier, go to iPhone **Settings → Apps → Safari → Location** (or **Settings → Privacy → Location Services → Safari Websites**) and choose **While Using**.
 
-## 4. First run
-1. Open the **Truck** tab and enter the things that never change: your **real measured** height (to the highest point, roof vents included), width with mirrors out, length, axles, max gross weight, empty weight and average horse weight. Paste in your HERE key and tap **Save**.
-   Each time you plan a trip, a **Confirm this trip** sheet asks for horses on board and extra load (tack, hay, water, people), works out today's weight, and routes with it.
-2. On **Plan**, type a venue or postcode, pick it from the list and tap **Find lorry route**.
-3. Tap **Test drive (simulated)** at home first. It drives the route on screen with voice, so you can check everything works.
+Updates arrive by themselves: close the app and open it again while you have signal. After a big update, do this twice.
 
-## Backup
-On the **Truck** tab, tap **Back up settings**, then **Save to Files**. This saves your HERE key, truck, venues and competitions. If the app is ever reset, tap **Restore settings** and pick that file.
+## 2. HERE key (free)
+HERE provides the lorry routing, the map, traffic and place search.
+1. Create a free account at https://platform.here.com.
+2. Go to **Access Manager → Apps → Create app → Create API key**, and copy the key.
+3. In the app, open **Truck**, paste the key and tap **Save**.
 
-## Competitions (Shows tab)
-1. At the yard, tap **Set home here** once. Competition routes start from there.
-2. Tap **New competition**, pick a venue (or find a new one), and enter the date, your first class time, how long you need on site and a buffer. Tap **Work out when to leave**. It checks the lorry route there and back and gives you a leave time.
-3. **Save competition**. **Add to calendar** puts the leave time in your iPhone calendar, with alerts 45 minutes before and at the leave time.
-4. On the day, tap **Drive there**. About a mile out, it reads your venue note aloud.
-5. Venue tips: when you're at the lorry gate, tap **Save entrance at my location**. Routes to that venue then end at the gate instead of the postal address. Add notes like where to park, and they're read out as you arrive.
-6. Each drive time is saved. The next time you plan that venue, the leave time uses your real drive time if it was longer than the estimate.
+**Keeping it free:** the Truck tab shows **HERE usage this month** for each service. With **Keep it free** switched on (the default), a service pauses when it reaches its free monthly amount:
+- the map switches to OpenStreetMap
+- traffic turns off
+- planning waits until the 1st
 
-## When driving
-- Mount the phone and keep it on charge. The screen stays on while you navigate. If the screen locks or you switch to another app, GPS stops until you come back. That's a limit of web apps, and the CarPlay version will fix it.
-- Turn the ringer switch off silent, or the voice may not play.
-- The speed sign shows the road's signed limit. Your lower lorry limits (over 7.5 t) still apply.
-- Routing avoids **signed** restrictions (low bridges, weight, width and length limits). It can't know about every narrow lane that has no sign, so always follow the road signs.
-- If you go off the route, it reroutes automatically.
+Re-routes while you're driving are always allowed. You can change the free amounts to match your HERE Usage page.
+
+## 3. Truck tab (set once)
+- **Measured height** (roof vents included), **width** (mirrors out), **length**, **axles**, **max gross weight** and **empty weight**.
+- **Speed limiter** (default 56 mph). It caps route speeds so arrival times are realistic.
+- **My horses:** name and weight for each horse. When you plan a trip, you tick who is travelling and the weight is worked out.
+- **Day or night look:** Auto (changes at sunrise and sunset), Day or Night.
+
+## 4. Planning a trip (Plan tab)
+1. Type a venue or postcode, or tap a saved venue.
+2. Optionally set **Leave at** or **Arrive by**.
+3. Choose **Smooth**, **Fastest** or **Shortest**.
+   - **Smooth** (the default) picks the route with the fewest turns, roundabouts, slow-downs and sharp bends, as long as it is no more than 15% slower than the fastest.
+   - Each route card shows a **Comfort 0–100** score. It's a guide, not a welfare measure.
+4. Tap **Find lorry route** and confirm who's on board and any extra load.
+5. Read the **Journey readiness** box before you go. It covers:
+   - the route and journey time
+   - the comfort score
+   - your weight against the maximum
+   - whether today's load is confirmed
+   - restrictions and road closures
+   - whether the no-signal map is downloaded
+   - your fuel stop
+
+**Other things on the Plan tab:**
+- **Usual routes:** tap **Remember this route** to save your favourite way to a venue. Next time it's used if it's still clear for your lorry and not much slower. Otherwise you get the best route at that moment, with a note explaining why.
+- **Diesel on your route:** shows the cheapest forecourts within about a mile of the route, with the price and when it was updated. **Lorry access is unknown**, so check before you go. **Add stop** replans the route through that forecourt and shows the real detour. The stop is kept if you go off route. Prices more than 2 days old are hidden.
+- **No signal:** tap **Download map for no signal**, ideally on Wi-Fi at home.
+  - The map along the route is kept on the phone for 7 days.
+  - Guidance, voice and the speed sign work without signal. Traffic, re-routes and fuel prices need signal.
+  - The box shows whether the download is complete or partial, or whether the phone has since cleared it.
+  - The map is saved in the day or night look that was showing when you downloaded it.
+- **Changing the trip:** if you change the destination, start, time, Leave at/Arrive by or route type, the planned route is cancelled. Plan again after any change.
+
+## 5. Driving
+- Keep the phone mounted and on charge. The screen stays on while you navigate.
+- If the screen locks or you switch to another app, GPS stops until you come back. That's a limit of web apps.
+- **Speed sign:** it shows **your** limit as a goods vehicle, never higher than the road's limit:
+
+  | Vehicle | Single carriageway | Dual carriageway | Motorway |
+  |---|---|---|---|
+  | Over 7.5 t, England & Wales | 50 | 60 | 60 |
+  | Over 7.5 t, Scotland | 40 | 50 | 60 |
+  | 7.5 t or less | 50 | 60 | 70 |
+
+  - **EST. LIMIT** means the road type wasn't known, so the lower limit is shown.
+  - A lower limit shown on road signs always applies.
+  - Source: gov.uk/speed-limits.
+- **If a re-route fails or every route has a restriction**, the app stops giving turn instructions and says **follow road signs**. It keeps trying, and resumes when a lorry route is found or you're back on the route.
+
+## 6. Shows tab
+1. Tap **Set home here** at the yard.
+2. Tap **New competition** and enter the venue, the date, your first class time, how long you need on site and a buffer. Optionally add when you'll leave the venue.
+3. Tap **Work out when to leave**.
+   - If the route there has a restriction, no leave time is given.
+   - If the route home isn't suitable, a red **Route home not ready to drive** warning appears. Plan the drive home on the day.
+4. Tap **Add to calendar** to put the leave time in the iPhone calendar. On the day, tap **Drive there**.
+5. Venue tips:
+   - **Save entrance at my location** at the lorry gate, so routes end there instead of the postal address.
+   - Venue notes are read out as you arrive.
+
+## 7. Diesel prices (from your Mac)
+Prices come free from the government's **Fuel Finder** service. It refuses requests from GitHub's servers and from web apps on the phone, so a small job on your Mac downloads South West diesel prices every 2 hours while the Mac is on, and uploads them for the app.
+
+- **Set up once:** register at developer.fuel-finder.service.gov.uk, and make a GitHub fine-grained token for this repository with **Contents: Read and write**. Then run this in Terminal:
+  `bash <(curl -fsSL https://raw.githubusercontent.com/mm4gk7w497-wq/horsebox-nav/main/tools/mac/install.sh)`
+  Your keys are stored in the Mac's Keychain.
+- **Update now:** `/usr/bin/python3 ~/Library/Application\ Support/HorseboxFuel/fuel_mac.py`
+- **Remove:** `bash <(curl -fsSL https://raw.githubusercontent.com/mm4gk7w497-wq/horsebox-nav/main/tools/mac/uninstall.sh)`
+- **The Mac doesn't need to be on while you drive.** Open it for a few minutes the evening before a show.
+
+The GitHub "Fuel prices" job is kept, but its schedule is paused, because Fuel Finder blocks GitHub's servers.
+
+## 8. Backup
+**Truck → Back up settings → Save to Files** saves your truck, horses, venues, shows and (if you choose) your HERE key. **Restore settings** brings them back.
+
+## 9. For developers
+- The whole app is `index.html` (HTML, CSS and JavaScript), with `sw.js` for offline use and `manifest.webmanifest`. It's hosted as static files on GitHub Pages.
+- `tests/` holds browser tests (Playwright + Chrome) that use fake HERE and Fuel Finder replies. The **Tests** workflow runs them on every change. To run them locally:
+  `cd tests && npm install leaflet@1.9.4 leaflet-rotate@0.6.2 && ./run_all.sh`
+- `tools/fuel_sync.py` is the Fuel Finder download. `tools/mac/` holds the Mac installer.
+- Still to be checked by hand: a supervised road test covering
+  - low bridges and weight limits
+  - airplane mode
+  - GPS loss
+  - a fuel stop with a re-route
+  - a 2-hour session
+  - portrait and landscape layouts

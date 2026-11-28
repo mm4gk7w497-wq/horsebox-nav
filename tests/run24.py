@@ -5,7 +5,7 @@ async def main():
     async with async_playwright() as p:
         b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
         ctx=await b.new_context(viewport={'width':390,'height':844},geolocation={'latitude':50.6195,'longitude':-3.4137},permissions=['geolocation'])
-        tiles={'n':0}
+        tiles={'n':0}; global FAILT; FAILT={'on':False}
         async def h(r):
             u=r.request.url
             if u.startswith('https://app.test/') and 'favicon' in u: return await r.fulfill(status=404,body='')
@@ -14,6 +14,7 @@ async def main():
             if 'unpkg.com/leaflet' in u: return await r.fulfill(path='node_modules/leaflet/dist/'+u.split('/')[-1])
             if 'autosuggest' in u: return await r.fulfill(json=sug)
             if 'router.hereapi.com' in u: return await r.fulfill(json=car if 'transportMode=car' in u else route)
+            if 'maps.hereapi.com' in u and FAILT['on']: return await r.fulfill(status=500,body='')
             if 'maps.hereapi.com' in u: tiles['n']+=1; return await r.fulfill(path=''+APP+'/icon-180.png',headers={'Access-Control-Allow-Origin':'*'})
             return await r.fulfill(status=204,body='')
         await ctx.route('**/*',h)
@@ -36,6 +37,22 @@ async def main():
         await pg.click('#endBtn'); await pg.wait_for_timeout(200)
         await pg.reload(); await pg.wait_for_timeout(1500)
         chk('app opens offline',await pg.evaluate("typeof L!=='undefined'&&!!document.getElementById('routeBtn')"))
+        await ctx.set_offline(False)
+        await pg.evaluate("clearPlan()"); await plan(pg); await pg.wait_for_selector('#offBox[style*=block]')
+        # failed re-download keeps the old map
+        old=await pg.evaluate("S.offline.cache"); FAILT['on']=True
+        await pg.evaluate("downloadTrip({coords:[[51.0,-4.0],[51.01,-4.0]],cum:[0,1100],total:1100,calcAt:1})"); await pg.wait_for_timeout(300)
+        chk('failed download keeps old map',await pg.evaluate("S.offline.cache")==old and await pg.evaluate("caches.has(S.offline.cache)"))
+        FAILT['on']=False
+        # phone cleared the store
+        await pg.evaluate("downloadTrip(routes[0])")
+        await pg.evaluate("caches.delete(S.offline.cache)"); await pg.evaluate("renderOffline()"); await pg.wait_for_timeout(300)
+        t=await pg.inner_text('#offBox'); chk('cleared store detected','cleared by the phone' in t and 'Not downloaded' in await pg.inner_text('#readyBox'),t[:120])
+        # SW refuses pieces older than 7 days
+        await pg.evaluate("caches.open('hbnav-trip-1').then(c=>c.put('https://hbnav.trip/9/1/1',new Response('x',{headers:{'X-Saved-At':String(Date.now()-8*864e5)}})))")
+        await ctx.set_offline(True)
+        st=await pg.evaluate("fetch('https://maps.hereapi.com/v3/base/mc/9/1/1/png8?style=x').then(r=>r.text()).then(t=>t.length).catch(e=>-1)")
+        chk('expired piece refused',st!=1 and not await pg.evaluate("caches.has('hbnav-trip-1')"),st)
         await ctx.set_offline(False)
         chk('errors',not [e for e in errs if 'Failed to fetch' not in e],errs)
         await ctx.close(); await b.close()

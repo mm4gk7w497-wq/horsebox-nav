@@ -2,8 +2,9 @@
 // The app page is fetched fresh whenever there is signal (so updates arrive straight away),
 // and served from the phone when there is no signal. Icons and the map library are kept on the phone.
 // Map pieces saved with "Download map for no signal" are served when the network can't be reached.
-const CACHE = 'hbnav-v4';
-const TRIP = 'hbnav-trip';
+const CACHE = 'hbnav-v5';
+const TRIP = 'hbnav-trip'; // prefix: each download is its own store, e.g. hbnav-trip-1764320000000
+const MAX_AGE = 7 * 864e5;
 const LOCAL = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-512.png'];
 const CDN = [
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
@@ -20,8 +21,21 @@ self.addEventListener('install', e => {
 });
 
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== TRIP).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && !k.startsWith(TRIP)).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
+
+// Newest saved copy of a map piece, ignoring anything older than 7 days.
+async function savedTile(key) {
+  const names = (await caches.keys()).filter(k => k.startsWith(TRIP)).sort().reverse();
+  for (const n of names) {
+    const hit = await (await caches.open(n)).match(key);
+    if (!hit) continue;
+    const at = +hit.headers.get('X-Saved-At') || 0;
+    if (Date.now() - at > MAX_AGE) { caches.delete(n); continue; }
+    return hit;
+  }
+  return null;
+}
 
 function timeout(ms) { return new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms)); }
 
@@ -33,7 +47,7 @@ self.addEventListener('fetch', e => {
   const m = url.hostname === 'maps.hereapi.com' && url.pathname.match(/^\/v3\/base\/mc\/(\d+)\/(\d+)\/(\d+)\//);
   if (m) {
     const key = 'https://hbnav.trip/' + m[1] + '/' + m[2] + '/' + m[3];
-    e.respondWith(caches.open(TRIP).then(c => c.match(key)).then(saved => {
+    e.respondWith(savedTile(key).then(saved => {
       if (!saved) return fetch(req);
       if (self.navigator && self.navigator.onLine === false) return saved;
       return Promise.race([fetch(req), timeout(4000)]).then(res => res.ok ? res : saved).catch(() => saved);

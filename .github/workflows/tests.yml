@@ -1,0 +1,21 @@
+name: Tests
+on:
+  push:
+    branches: [main]
+    paths: ['index.html', 'sw.js', 'manifest.webmanifest', 'tests/**', '.github/workflows/tests.yml']
+  workflow_dispatch:
+jobs:
+  browser-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Install test tools
+        run: |
+          pip install playwright
+          cd tests && npm install --no-save leaflet@1.9.4 leaflet-rotate@0.6.2
+          test -x /usr/bin/google-chrome
+      - name: Run browser tests
+        run: tests/run_all.sh
