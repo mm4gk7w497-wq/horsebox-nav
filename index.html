@@ -301,6 +301,12 @@ textarea{background:var(--in);border:1px solid var(--line);border-radius:10px;pa
   <div class="lbl">Map and routing service</div>
   <div class="field"><label for="apiKey">HERE API key</label><input id="apiKey" type="password" autocomplete="off" placeholder="Paste your key"></div>
   <div class="hint">The key comes from a free HERE developer account (see the setup guide). It's stored only on this phone.</div>
+  <div class="lbl">Fuel prices on this iPhone (test)</div>
+  <div class="field"><label for="ffId">Fuel Finder Client ID</label><input id="ffId" type="password" autocomplete="off"></div>
+  <div class="field" style="margin-top:8px"><label for="ffSec">Fuel Finder Client Secret</label><input id="ffSec" type="password" autocomplete="off"></div>
+  <button class="btn sec" id="ffTest" style="margin-top:10px">Test fuel connection</button>
+  <div class="small" id="ffRes" style="margin-top:8px"></div>
+  <div class="hint">Checks whether this iPhone can get prices straight from gov.uk Fuel Finder. The keys stay only on this phone.</div>
   <div class="lbl">HERE usage this month</div>
   <div class="card" id="usageBox"></div>
   <label class="row card" style="margin-top:8px;padding:12px 14px"><span><b>Keep it free</b><br><span class="small mut">Pause a HERE service when it reaches its free monthly amount</span></span><input type="checkbox" id="keepFree" style="width:24px;height:24px"></label>
@@ -1095,7 +1101,7 @@ const PREFS2=[['traffic','Live traffic on the map and traffic alerts'],['voice',
 function togHtml(list){return list.map(([k,t])=>'<button class="tog" data-k="'+k+'" aria-pressed="'+!!S.prefs[k]+'"><span>'+t+'</span><span class="sw"><i></i></span></button>').join('');}
 function loadTruck(){
   const t=S.truck;$('tH').value=t.h??'';$('tW').value=t.w??'';$('tL').value=t.l??'';$('tA').value=t.axles;$('tG').value=t.gross;$('tE').value=t.empty??'';$('tLim').value=t.limiter??'';$('tHW').value=t.horseKg||550;
-  $('apiKey').value=S.apiKey;$('mapStyle').value=S.mapStyle;$('welH').value=S.welfareH;renderHorses();renderThemeSeg();renderUsage();
+  $('apiKey').value=S.apiKey;$('mapStyle').value=S.mapStyle;$('welH').value=S.welfareH;renderHorses();renderThemeSeg();renderUsage();$('ffId').value=(S.fuelKeys||{}).id||'';$('ffSec').value=(S.fuelKeys||{}).sec||'';
   $('prefs').innerHTML=togHtml(PREFS);$('prefs2').innerHTML=togHtml(PREFS2);
   document.querySelectorAll('.tog').forEach(b=>b.onclick=()=>{const k=b.dataset.k;S.prefs[k]=!S.prefs[k];b.setAttribute('aria-pressed',S.prefs[k]);save();});
 }
@@ -1271,7 +1277,7 @@ $('setHome').onclick=async()=>{try{const p=await locate();S.home={name:'Home yar
 /* ---------- backup / restore ---------- */
 $('backupBtn').onclick=async()=>{
   const withKey=!!S.apiKey&&confirm('Include your HERE key in the backup?\n\nOK = include it (keep the file private, don\'t share it).\nCancel = leave it out (you\'ll paste the key again after restoring).');
-  const st=JSON.parse(JSON.stringify(S));if(!withKey)st.apiKey='';delete st.plan;
+  const st=JSON.parse(JSON.stringify(S));if(!withKey){st.apiKey='';delete st.fuelKeys;}delete st.plan;
   const data=JSON.stringify({app:'horsebox-nav',version:2,savedAt:new Date().toISOString(),hasKey:withKey,state:st},null,1);
   const name='horsebox-nav-backup-'+new Date().toISOString().slice(0,10)+'.json';
   try{
@@ -1391,6 +1397,25 @@ function renderUsage(){const u=usageNow();const nx=new Date();nx.setUTCMonth(nx.
   $('usageLimits').innerHTML=USVC.map(([k,nm,d])=>'<div class="field" style="margin-top:6px"><label for="ul_'+k+'">'+nm+' (default '+d.toLocaleString('en-GB')+')</label><input id="ul_'+k+'" type="number" inputmode="numeric" step="100" value="'+usageLimit(k)+'"></div>').join('');
   USVC.forEach(([k])=>{$('ul_'+k).onchange=e=>{const v=parseInt(e.target.value);S.usageLimits=S.usageLimits||{};if(v>0)S.usageLimits[k]=v;else delete S.usageLimits[k];save();renderUsage();};});}
 $('keepFree').onchange=e=>{S.prefs.keepFree=e.target.checked;save();toast(e.target.checked?'HERE services pause at their free amount.':'Warning only: HERE may charge your card past the free amount.',3500);};
+/* ---------- Fuel Finder direct-from-phone test ---------- */
+const FF='https://www.fuel-finder.service.gov.uk/api/v1';
+$('ffTest').onclick=async()=>{const id=$('ffId').value.trim(),sec=$('ffSec').value.trim(),out=$('ffRes'),b=$('ffTest');
+  if(!id||!sec){out.textContent='Enter the Client ID and Client Secret first.';return;}
+  S.fuelKeys={id,sec};save();b.disabled=true;b.textContent='Testing…';out.style.color='var(--sub)';out.textContent='Asking gov.uk Fuel Finder…';
+  const res=(t,ok)=>{out.innerHTML=t;out.style.color=ok===true?'var(--ok)':ok===false?'var(--bad)':'var(--warn)';b.disabled=false;b.textContent='Test fuel connection';};
+  let r;try{r=await fetch(FF+'/oauth/generate_access_token',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({client_id:id,client_secret:sec})});}
+  catch(e){return res(navigator.onLine===false?'No signal. Try again with signal or Wi-Fi.':'<b>Blocked.</b> Fuel Finder doesn\'t let web apps connect from the phone (CORS). Result: <b>CORS-BLOCKED</b>. Keep using the Mac.',false);}
+  if(r.status===403)return res('<b>Refused (403).</b> The phone reached Fuel Finder but it said no. Result: <b>PHONE-403</b>.',false);
+  if(r.status===400||r.status===401)return res('<b>Good news:</b> the phone can reach Fuel Finder, but it didn\'t accept the ID or secret. Check them and test again. Result: <b>REACHED-KEYS-REFUSED ('+r.status+')</b>.',null);
+  if(!r.ok)return res('Fuel Finder answered with error '+r.status+'. Result: <b>HTTP-'+r.status+'</b>.',null);
+  let j;try{j=await r.json();}catch(e){return res('Fuel Finder answered but not with data. Result: <b>BAD-REPLY</b>.',null);}
+  const tok=(j.data||j).access_token;if(!tok)return res('Logged in but no token came back. Result: <b>NO-TOKEN</b>.',null);
+  out.textContent='Logged in. Downloading a first batch of prices…';
+  try{const p=await fetch(FF+'/pfs/fuel-prices?batch-number=1',{headers:{'Authorization':'Bearer '+tok,'Accept':'application/json'}});
+    if(!p.ok)return res('Logged in, but prices gave error '+p.status+'. Result: <b>PRICES-'+p.status+'</b>.',null);
+    const pj=await p.json();const items=Array.isArray(pj)?pj:(pj.data||pj.items||[]);
+    res('<b>It works!</b> The iPhone logged in and downloaded '+items.length+' forecourt prices. Result: <b>DIRECT-OK</b>.',true);}
+  catch(e){res('Logged in, but the price download was blocked. Result: <b>PRICES-BLOCKED</b>.',false);}};
 /* ---------- horses ---------- */
 function renderHorses(){const L=S.horses||[];
   $('horseList').innerHTML=L.length?L.map(x=>'<div class="row card" style="padding:10px 12px;margin-top:6px"><span><b>'+esc(x.name)+'</b> <span class="mut small">'+x.kg+' kg</span></span><button class="lb" data-del="'+x.id+'" aria-label="Remove '+esc(x.name)+'">Remove</button></div>').join(''):'<div class="small mut">No horses added yet. Until you add them, trips use the average horse weight above.</div>';
