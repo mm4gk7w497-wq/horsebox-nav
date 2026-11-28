@@ -1,0 +1,31 @@
+import os; APP=os.environ.get('APP_DIR',os.path.abspath(os.path.join(os.path.dirname(__file__),'..')))
+import asyncio
+exec(open('run.py').read().split('async def main')[0])
+async def main():
+    async with async_playwright() as p:
+        b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+        ctx=await b.new_context(service_workers='block',viewport={'width':390,'height':844},geolocation={'latitude':50.7236,'longitude':-3.5275},permissions=['geolocation'])
+        pg=await ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
+        async def h(r):
+            u=r.request.url
+            if u.startswith('https://app.test/'): return await r.fulfill(path=APP+'/'+(u.split('/')[-1] or 'index.html'))
+            if 'leaflet-rotate' in u: return await r.fulfill(path='node_modules/leaflet-rotate/dist/leaflet-rotate.js')
+            if 'unpkg.com/leaflet' in u: return await r.fulfill(path='node_modules/leaflet/dist/'+u.split('/')[-1])
+            if 'autosuggest' in u: return await r.fulfill(json=sug)
+            if 'router.hereapi.com' in u: return await r.fulfill(json=car if 'transportMode=car' in u else route)
+            return await r.fulfill(status=204,body='')
+        await pg.route('**/*',h)
+        await pg.add_init_script("localStorage.setItem('hbnav.v1',JSON.stringify({apiKey:'k',mapStyle:'osm',truck:{h:3.5,w:2.5,l:8.2,axles:2,gross:12000}}))")
+        await pg.goto('https://app.test/index.html'); await pg.wait_for_timeout(1500)
+        print('CENTRE:',await pg.evaluate("[pmap.getCenter().lat.toFixed(3),pmap.getCenter().lng.toFixed(3),pmap.getZoom()]"),'marker:',await pg.evaluate("!!pMe"))
+        await ctx.set_geolocation({'latitude':50.70,'longitude':-3.50}); await pg.wait_for_timeout(1500)
+        print('MOVED marker:',await pg.evaluate("pMe.getLatLng().lat.toFixed(3)"))
+        await pg.evaluate("pmap.setView([50.5,-3.9],10)"); await pg.click('#pMeBtn'); await pg.wait_for_timeout(800)
+        print('RECENTRE:',await pg.evaluate("pmap.getCenter().lat.toFixed(2)"))
+        await pg.screenshot(path='me.png')
+        await pg.fill('#toIn','Bicton'); await pg.wait_for_selector('#toSug button'); await pg.click('#toSug button')
+        await pg.click('#routeBtn'); await pg.click('#lsOk'); await pg.wait_for_selector('.rt')
+        await pg.click('#startBtn'); await pg.wait_for_timeout(400); print('watch stopped in drive:',await pg.evaluate("pWatch===null"))
+        await pg.click('#endBtn'); await pg.wait_for_timeout(1000); print('watch restarted:',await pg.evaluate("pWatch!==null"))
+        print('ERRORS:',errs); await b.close()
+asyncio.run(main())

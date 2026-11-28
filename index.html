@@ -219,6 +219,7 @@ textarea{background:var(--in);border:1px solid var(--line);border-radius:10px;pa
   <button class="btn sec" id="simBtn" style="display:none;margin-top:10px">Test drive (simulated)</button>
   <button class="btn sec" id="remBtn" style="display:none;margin-top:10px">Remember this route</button>
   <button class="btn sec" id="favBtn" style="display:none;margin-top:10px">Save destination as a venue</button>
+  <div id="offBox" class="card" style="display:none;margin-top:10px"></div>
   <button class="btn sec" id="clearBtn" style="display:none;margin-top:10px;color:var(--badt)">Clear route</button>
 </section>
 
@@ -531,20 +532,25 @@ function agoTxt(t){const m=Math.round((Date.now()-Date.parse(t))/60e3);if(!(m>=0
 let fuelRun=0;
 async function renderFuel(){const box=$('fuelBox'),r=routes[selIdx],my=++fuelRun;if(!r){box.style.display='none';return;}
   const j=await loadFuel();if(r!==routes[selIdx]||my!==fuelRun)return;if(!j){box.style.display='none';return;}
+  const ageH=(Date.now()-Date.parse(j.updated))/3600e3;
+  if(!(ageH<48)){box.innerHTML='<div class="small mut"><b>Diesel prices are more than 2 days old, so they\'re hidden.</b> Open your Mac for a few minutes to update them.</div>';box.style.display='block';return;}
+  const B=[49.85,51.75,-6.5,-1.6],outside=r.coords.some(c=>c[0]<B[0]||c[0]>B[1]||c[1]<B[2]||c[1]>B[3]);
   const all=fuelAlong(r,j);const list=all.slice().sort((a,b)=>a.dz.p-b.dz.p||a.off-b.off).slice(0,4);
-  if(!list.length){box.innerHTML='<div class="small mut">No diesel prices within a mile of this route.</div>';box.style.display='block';return;}
+  if(!list.length){box.innerHTML='<div class="small mut">No diesel prices within a mile of this route.'+(outside?' Prices only cover the South West (Cornwall to Dorset and Somerset).':'')+'</div>';box.style.display='block';return;}
   const age=agoTxt(j.updated),old=Date.now()-Date.parse(j.updated)>6*3600e3;
   box.innerHTML='<div class="row"><b>Diesel on your route</b><span class="small mut">cheapest first</span></div>'+list.map((x,i)=>{const st=x.st,on=fuelStop&&fuelStop.id===st.id;
     return '<div class="row" style="padding:10px 0;border-top:1px solid var(--line2);gap:10px;align-items:center"><div style="flex:1;min-width:0"><div><b style="font-size:18px">'+x.dz.p.toFixed(1)+'p</b> <span>'+esc(st.brand||st.name)+'</span>'+(st.hgv?' <span class="chip">HGV</span>':'')+(st.mway?' <span class="chip">Motorway</span>':'')+'</div>'
-      +'<div class="small mut">'+esc(st.name)+(st.pc?' · '+esc(st.pc):'')+'</div><div class="small mut">'+fmtDist(x.along*r.scale)+' along · '+(x.off<150?'on the route':Math.round(x.off/1609*10)/10+' mi off')+(x.dz.at?' · price '+agoTxt(x.dz.at):'')+'</div></div>'
+      +'<div class="small mut">'+esc(st.name)+(st.pc?' · '+esc(st.pc):'')+'</div><div class="small mut">'+fmtDist(x.along*r.scale)+' along · '+(x.off<150?'on the route':'about '+Math.round(x.off/1609*10)/10+' mi from the route in a straight line')+(x.dz.at?' · price '+agoTxt(x.dz.at):'')+'</div>'
+      +'<div class="small" style="color:var(--warn)">'+(on&&fuelStop.extraMin!=null?'<b>Detour: +'+fuelStop.extraMin+' min, +'+fmtDist(fuelStop.extraM||0)+'</b> · ':'')+'Lorry access: unknown'+(st.mway?' (motorway services usually take lorries)':'')+'</div></div>'
       +'<button class="lb" data-fs="'+i+'" style="min-height:44px">'+(on?'Remove stop':'Add stop')+'</button></div>';}).join('')
-    +'<div class="small mut" style="margin-top:6px">'+(old?'<b style="color:var(--warn)">Prices may be out of date.</b> ':'')+'Source: gov.uk Fuel Finder, updated '+age+'. Check the forecourt can take a 12 t lorry.</div>';
+    +'<div class="small mut" style="margin-top:6px">'+(old?'<b style="color:var(--warn)">Prices may be out of date.</b> ':'')+'Source: gov.uk Fuel Finder, updated '+age+'. Distances are straight-line; tap Add stop to see the real detour. Check the forecourt can take a 12 t lorry.'+(outside?' Prices only cover the South West.':'')+'</div>';
   box.style.display='block';
   box.querySelectorAll('[data-fs]').forEach(b=>b.onclick=()=>{const x=list[+b.dataset.fs];setFuelStop(fuelStop&&fuelStop.id===x.st.id?null:{id:x.st.id,lat:x.st.lat,lng:x.st.lng,name:(x.st.brand||x.st.name)+' '+x.dz.p.toFixed(1)+'p'});});
   if(pmap)list.forEach(x=>pLayers.push(L.marker([x.st.lat,x.st.lng],{icon:L.divIcon({className:'',html:'<div style="background:#0E1116;color:#FFB020;border:2px solid #FFB020;border-radius:8px;padding:1px 5px;font:700 12px system-ui;white-space:nowrap">⛽ '+x.dz.p.toFixed(1)+'</div>',iconSize:[60,22],iconAnchor:[30,11]})}).addTo(pmap)));}
 async function setFuelStop(stop){if(!routes.length||!routes.to)return;const keep={from:routes.from,to:routes.to,dep:routes.dep,arriveBy:routes.arriveBy,late:routes.late,comp:routes.comp};
-  fuelStop=stop;$('planErr').textContent='';
-  try{const rs=await getRoutes(keep.from,[keep.to.lat,keep.to.lng],keep.dep,true,null,null,stop);routes=rs;Object.assign(routes,keep);selIdx=0;drawRoutes();
+  fuelStop=stop;$('planErr').textContent='';const gen=planGen,before=routes[selIdx];
+  try{const rs=await getRoutes(keep.from,[keep.to.lat,keep.to.lng],keep.dep,true,null,null,stop);if(gen!==planGen||!routes.length)return;
+    if(stop&&before&&rs[0])stop.extraMin=Math.max(0,Math.round((rs[0].dur-before.dur)/60)),stop.extraM=Math.max(0,rs[0].len-before.len);routes=rs;Object.assign(routes,keep);selIdx=0;drawRoutes();
     toast(stop?'Fuel stop added: '+stop.name:'Fuel stop removed',2500);}
   catch(e){fuelStop=null;$('planErr').textContent=e.message;}}
 function drawDriveFuel(r){if(dFuel){dmap.removeLayer(dFuel);dFuel=null;}if(!fuelData||!fuelData.j)return;
@@ -653,8 +659,11 @@ function comfortOf(r){
   for(let d=0;d<=r.total;d+=seg){while(i<cum.length-2&&cum[i+1]<d)i++;const f=cum[i+1]>cum[i]?(d-cum[i])/(cum[i+1]-cum[i]):0;pts.push([d,[C[i][0]+(C[i+1]?(C[i+1][0]-C[i][0])*f:0),C[i][1]+(C[i+1]?(C[i+1][1]-C[i][1])*f:0)]]);}
   for(let k=1;k<pts.length-1;k++){const h1=bearing(pts[k-1][1],pts[k][1]),h2=bearing(pts[k][1],pts[k+1][1]);let dh=Math.abs(h2-h1);if(dh>180)dh=360-dh;
     if(dh>35&&pts[k][0]-lastB>120&&!near(pts[k][0])){bends++;lastB=pts[k][0];}}
-  return{turns,rbs,slows,bends,score:turns*3+rbs*3+slows*2+bends};
+  const score=turns*3+rbs*3+slows*2+bends,per10=score/Math.max(1,r.total/10000);
+  return{turns,rbs,slows,bends,score,comfort:Math.max(0,Math.min(100,Math.round(100-per10*3)))};
 }
+function comfortBadge(c){if(!c||c.comfort==null)return'';const v=c.comfort,col=v>=75?'var(--ok)':v>=50?'var(--warn)':'var(--bad)';
+  return '<span class="chip" style="border-color:'+col+';color:'+col+';font-weight:700" title="Guide only: fewer turns, roundabouts, slow-downs and sharp bends per mile score higher">Comfort '+v+'/100</span> ';}
 function comfortTxt(c){const n=(v,w)=>v+' '+w+(v===1?'':'s');return c?n(c.turns,'turn')+' · '+n(c.rbs,'roundabout')+' · '+n(c.slows,'slow-down')+' · '+n(c.bends,'sharp bend'):'';}
 const SMOOTH_MAX=1.15; // accept up to 15% longer driving time for a smoother route
 function pickSmooth(rs){const ok=rs.filter(r=>!r.critical);if(ok.length<2)return rs;
@@ -663,16 +672,16 @@ function pickSmooth(rs){const ok=rs.filter(r=>!r.critical);if(ok.length<2)return
   best.smooth=true;best.extraMin=Math.round((best.dur-minD)/60);return [best].concat(rs.filter(r=>r!==best));}
 
 /* ---------- maps ---------- */
-function tileLayer(){
-  if(S.mapStyle==='here'&&S.apiKey){
+function tileLayer(forDrive){
+  if((S.mapStyle==='here'||(forDrive&&offlineFor(N&&N.r)))&&S.apiKey){
     const l=L.tileLayer('https://maps.hereapi.com/v3/base/mc/{z}/{x}/{y}/png8?style='+(isDay()?'explore.day':'explore.night')+'&size=512&apiKey='+encodeURIComponent(S.apiKey),{maxZoom:20,tileSize:512,zoomOffset:-1,attribution:'© HERE'});
     l.on('tileloadstart',()=>countUse('tiles'));if(overFree('tiles')){S.mapStyle='osm';return tileLayer();}
-    let errs=0;l.on('tileerror',()=>{if(++errs===6){toast('HERE map tiles failed, switching to OpenStreetMap.');S.mapStyle='osm';save();l._map&&swapTiles(l._map,l);}});
+    let errs=0;l.on('tileerror',()=>{if(navigator.onLine===false||forDrive&&offlineFor(N&&N.r))return;if(++errs===6){toast('HERE map tiles failed, switching to OpenStreetMap.');S.mapStyle='osm';save();l._map&&swapTiles(l._map,l);}});
     return l;
   }
   return L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap',className:isDay()?'':'osm'});
 }
-function swapTiles(map,old){map.removeLayer(old);const n=tileLayer();n.addTo(map);map._hbTiles=n;}
+function swapTiles(map,old){map.removeLayer(old);const n=tileLayer(map===dmap);n.addTo(map);map._hbTiles=n;}
 let pmap,dmap,pLayers=[],dRoute,dMe;
 function initPmap(){
   if(pmap)return;
@@ -739,7 +748,7 @@ async function checkIncidents(){
 async function checkFaster(){
   if(!N||!N.last||N.sim||!S.prefs.traffic||N.rerouting||overFree('truck'))return;
   const sid=N.id,rev=N.r;
-  const rs=await getRoutes(N.last,[N.to.lat,N.to.lng],null,false,N.profile);if(!N||N.id!==sid||N.r!==rev)return;const nr=rs[0];
+  const rs=await getRoutes(N.last,[N.to.lat,N.to.lng],null,false,N.profile,null,N.stop&&!N.stop.done?N.stop:null);if(!N||N.id!==sid||N.r!==rev)return;const nr=rs[0];
   const remS=N.r.dur*(N.r.total?Math.max(0,N.r.total-N.along)/N.r.total:0),save=Math.round((remS-nr.dur)/60);
   if(save>=5&&save>N.offerDeclinedS+2&&!nr.notices.some(n=>n.severity==='critical')){
     speak('Faster route available. It saves '+save+' minutes.');logA('info','Faster route found','Saves '+save+' min');
@@ -779,13 +788,15 @@ function renderFavs(){
 }
 function addRecent(t){if(!t||t.venueId||t.name==='Home'||t.name==='My location')return;S.recents=[{name:t.name,lat:t.lat,lng:t.lng}].concat((S.recents||[]).filter(r=>r.name!==t.name)).slice(0,5);save();renderFavs();}
 async function planRoute(){
+  const gen=++planGen,live=()=>{if(gen!==planGen)throw new Error(STALE);};planRunning++;
   $('planErr').textContent='';$('routes').innerHTML='';$('startBtn').style.display=$('simBtn').style.display=$('favBtn').style.display=$('clearBtn').style.display=$('remBtn').style.display='none';
   const btn=$('routeBtn');btn.disabled=true;btn.textContent='Finding route…';
   try{
     if(!toSel)throw new Error('Pick a destination from the list.');
     if(!truckReady())throw new Error('Enter your horsebox height, width and length on the Truck tab first.');
     if(isLand()){renderTrip();const pb=loadProblem(S.truck.cur);if(pb)throw new Error(pb);}
-    else if(!await confirmLoad(toSel.name)){btn.disabled=false;btn.textContent='Find lorry route';return;}
+    else if(!await confirmLoad(toSel.name)){planRunning--;if(!planRunning){btn.disabled=false;btn.textContent='Find lorry route';}return;}
+    live();const want={to:toSel,from:fromSel,dv:$('depIn').value,mode:timeMode,rmode:S.prefs.rmode};
     let from;
     if(fromSel)from=[fromSel.lat,fromSel.lng];
     else{try{from=await locate();}catch(e){if(S.home&&confirm('Your location isn\'t available. Start the route from your home yard instead?')){from=[S.home.lat,S.home.lng];}else throw e;}}
@@ -794,21 +805,22 @@ async function planRoute(){
       arriveBy=new Date(dv);if(arriveBy<new Date())throw new Error('That arrival time has already passed.');
       btn.textContent='Working out when to leave…';
       const guess=new Date(arriveBy-3600e3);
-      const first=(await getRoutes(from,[toSel.lat,toSel.lng],guess>new Date()?guess.toISOString():null,false))[0];
+      const first=(await getRoutes(from,[toSel.lat,toSel.lng],guess>new Date()?guess.toISOString():null,false))[0];live();
       let leave=new Date(arriveBy-first.dur*1000);
       if(leave<new Date()){late=true;dep=null;}else dep=leave.toISOString();
     }
-    const [rs,cs]=await Promise.all([getRoutes(from,[toSel.lat,toSel.lng],dep,true,null,null,fuelStop),carSummary(from,[toSel.lat,toSel.lng])]);
+    const [rs,cs]=await Promise.all([getRoutes(from,[toSel.lat,toSel.lng],dep,true,null,null,fuelStop),carSummary(from,[toSel.lat,toSel.lng])]);live();
     let all=rs,umsg='';
-    const us=fuelStop?null:await usualFor(from,toSel,dep,rs.find(r=>!r.critical)||rs[0]);
+    const us=fuelStop?null:await usualFor(from,toSel,dep,rs.find(r=>!r.critical)||rs[0]);live();
+    if(want.to!==toSel||want.from!==fromSel||want.dv!==$('depIn').value||want.mode!==timeMode||want.rmode!==S.prefs.rmode)throw new Error(STALE);
     if(us&&!us.skip){if(us.r&&!us.why)all=[us.r].concat(rs);else{if(us.r)all=rs.concat(us.r);umsg='Your usual route isn\'t the best choice today: '+us.why+'. Showing the best lorry route now.';}}
     else if(us&&us.skip)umsg='You have a usual route for this venue, but '+us.why+', so it isn\'t used.';
     routes=all;routes.usualMsg=umsg;carSum=cs;selIdx=0;routes.from=from;routes.to=toSel;routes.dep=dep;routes.arriveBy=arriveBy;routes.late=late;routes.comp=compTarget;addRecent(toSel);
     S.last={from:fromSel,to:toSel};save();
     drawRoutes();$('savedNote').style.display='none';
     if(cs&&cs.coords&&(rs[0].dur-cs.d>60||Math.abs(rs[0].len-cs.l)>cs.l*0.03)){const myRoutes=routes;carViolations(cs.coords).then(a=>{if(routes===myRoutes&&a.length){routes.avoids=a;drawRoutes(true);}}).catch(()=>{});}
-  }catch(e){$('planErr').textContent=e.message;}
-  btn.disabled=false;btn.textContent='Find lorry route';
+  }catch(e){if(e.message===STALE){if(planRunning===1)$('planErr').textContent='Trip changed while the route was being worked out. Tap Find lorry route again.';}else if(gen===planGen)$('planErr').textContent=e.message;}
+  planRunning--;if(!planRunning){btn.disabled=false;btn.textContent='Find lorry route';}
 }
 function noticeChips(r){
   const crit=r.notices.filter(n=>n.severity==='critical');
@@ -833,7 +845,7 @@ function drawRoutes(noFit){
   savePlan();updateReady();$('v-plan').classList.add('hasRoute');document.documentElement.classList.add('hasroute');
   (s.incidents||[]).forEach(x=>{if(x.offset==null)return;const c=s.coords[Math.min(x.offset,s.coords.length-1)];
     pLayers.push(L.marker(c,{icon:L.divIcon({className:'',html:'<div class="hz'+(x.closed||x.crit==='critical'?' b':'')+'">!</div>',iconSize:[26,26],iconAnchor:[13,13]}),title:x.label}).addTo(pmap).bindPopup(esc(x.label)+(x.text?'<br>'+esc(x.text):'')));});
-  setTimeout(renderSum,0);renderFuel();
+  setTimeout(renderSum,0);renderFuel();renderOffline();
   const why=canDrive(s);const sb=$('startBtn');
   sb.textContent=why?(s.critical?'Can\'t drive this route':'Plan again to drive'):'Start drive';sb.style.opacity=why?'.55':'1';
   $('planErr').textContent=why&&!s.critical?why:(routes.every(r=>r.critical)?'Every route HERE found has a restriction for your lorry. Don\'t rely on these routes. Check another way or plan from a different start.':'');
@@ -842,7 +854,7 @@ function drawRoutes(noFit){
     return '<span class="mut">'+(routes.dep?'leave '+fmtClock(base)+' · ':'')+'arrive '+fmtClock(new Date(base.getTime()+r.dur*1000))+'</span>';};
   let h=(routes.usualMsg?'<div class="card small" style="margin-bottom:10px;border-color:#C99A3A;color:var(--warn)">'+esc(routes.usualMsg)+'</div>':'')+(routes.late?'<div class="card small" style="margin-bottom:10px;border-color:#8a3b1e;color:#FFD2BC">To arrive by '+fmtClock(routes.arriveBy)+' you would already need to have left. If you go now, you arrive about '+fmtClock(new Date(Date.now()+routes[0].dur*1000))+'.</div>':'')+routes.map((r,i)=>{const crit=r.notices.some(n=>n.severity==='critical');
     return'<button class="rt'+(i===selIdx?' sel':'')+'" data-i="'+i+'"><div class="row"><span class="small" style="font-weight:700;letter-spacing:1px;color:'+(crit?'var(--bad)':'var(--acc)')+'">'+(crit?'RESTRICTION · TEST DRIVE ONLY':r.usual?'YOUR USUAL ROUTE':i===0?(r.smooth?'LORRY ROUTE · SMOOTHEST':S.prefs.rmode==='short'?'LORRY ROUTE · SHORTEST':'LORRY ROUTE · FASTEST'):'LORRY ROUTE · ALTERNATIVE')+'</span><span class="small mut">'+fmtDist(r.len)+'</span></div>'
-    +'<div class="row" style="justify-content:flex-start;gap:8px;align-items:baseline;margin-top:4px"><span class="big">'+fmtDur(r.dur)+'</span>'+timeLine(r)+'</div>'+(r.comfort?'<div class="small" style="color:var(--sub);margin-top:4px">'+(r.smooth&&r.extraMin>0?'<b style="color:var(--ok)">+'+r.extraMin+' min for a smoother ride</b> · ':'')+esc(comfortTxt(r.comfort))+'</div>':'')+'<div class="chips">'+noticeChips(r)+'</div></button>';}).join('');
+    +'<div class="row" style="justify-content:flex-start;gap:8px;align-items:baseline;margin-top:4px"><span class="big">'+fmtDur(r.dur)+'</span>'+timeLine(r)+'</div>'+(r.comfort?'<div class="small" style="color:var(--sub);margin-top:4px">'+comfortBadge(r.comfort)+(r.smooth&&r.extraMin>0?'<b style="color:var(--ok)">+'+r.extraMin+' min for a smoother ride</b> · ':'')+esc(comfortTxt(r.comfort))+'</div>':'')+'<div class="chips">'+noticeChips(r)+'</div></button>';}).join('');
   if(carSum){const d=Math.round((s.dur-carSum.d)/60);h+='<div class="card small" style="margin-bottom:10px"><div class="row"><b style="color:var(--sub)">Car route · '+fmtDur(carSum.d)+'</b><span style="color:#FF8F66;font-weight:700;font-size:12px">'+(routes.avoids&&routes.avoids.length?'NOT SAFE FOR YOUR LORRY':'NOT CHECKED FOR LORRIES')+'</span></div><div class="mut" style="margin-top:4px">'+(routes.avoids&&routes.avoids.length?'It has: '+esc(routes.avoids.join(' · '))+'. ':'')+(d>1?'The lorry route is '+d+' min longer to keep clear of restrictions on the car route.':'The lorry route takes about the same time as the car route.')+'</div></div>';}
   const inc=(s.incidents||[]).slice().sort((a,b)=>(a.at??1e9)-(b.at??1e9));
   if(inc.length)h+='<div class="card small" style="margin-bottom:10px"><b style="color:var(--sub)">Traffic on this route</b>'+inc.slice(0,6).map(x=>'<div style="margin-top:8px"><span style="color:'+(x.closed||x.crit==='critical'?'var(--bad)':'var(--warn)')+';font-weight:700">'+esc(x.label)+'</span>'+(x.at!=null?' <span class="mut">· '+fmtDist(x.at*s.scale)+' from start</span>':'')+(x.text?'<div class="mut" style="margin-top:2px;line-height:1.4">'+esc(x.text)+'</div>':'')+'</div>').join('')+(inc.length>6?'<div class="mut" style="margin-top:8px">+'+(inc.length-6)+' more</div>':'')+'</div>';
@@ -903,7 +915,7 @@ function startDrive(sim){
   stopPlanGps();
   speak(sim?'Starting test drive.':'Starting route to '+routes.to.name+'.');
   N={r,to:routes.to,idx:0,along:0,offCount:0,lastReroute:0,started:Date.now(),driven:0,last:null,lastSpd:null,lastT:null,harsh:0,reroutes:0,sim:!!sim,welfareNext:S.welfareH>0?Date.now()+S.welfareH*3600e3:Infinity,noticeSaid:false,arrived:false,follow:true,comp:routes.comp||null,noteShown:false,incidents:(r.incidents||[]).filter(x=>x.at!=null).map(x=>Object.assign({},x)),offerDeclinedS:0,
-    id:uid(),profile:r.profile||profileNow(),rerouting:false,degraded:null,weak:false,lastFixAt:Date.now()};
+    id:uid(),profile:r.profile||profileNow(),stop:fuelStop?Object.assign({},fuelStop,{done:false}):null,rerouting:false,degraded:null,weak:false,lastFixAt:Date.now()};
   S.feed=[];logA('info','Drive started','To '+routes.to.name+' · '+fmtDist(r.len)+' · '+fmtDur(r.dur));
   r.notices.forEach(n=>logA(n.severity==='critical'?'bad':'warn',n.severity==='critical'?'Route restriction':'Route note',n.title||n.code));
   $('drive').classList.add('on');
@@ -911,6 +923,7 @@ function startDrive(sim){
   if(dRoute)dmap.removeLayer(dRoute);dRoute=L.polyline(r.coords,{color:'#FFB020',weight:9,opacity:.95}).addTo(dmap);drawDriveFuel(r);
   if(!dMe)dMe=L.marker(r.coords[0],{icon:L.divIcon({className:'',html:'<div class="car"><svg viewBox="0 0 40 40" id="carSvg"><circle cx="20" cy="20" r="18" fill="rgba(255,176,32,.22)"/><path d="M20 6 L31 31 L20 25 L9 31 Z" fill="#FFB020" stroke="#0E1116" stroke-width="2.5" stroke-linejoin="round"/></svg></div>',iconSize:[44,44],iconAnchor:[22,22]}),zIndexOffset:1000,rotateWithView:false}).addTo(dmap);
   N.heading=r.coords.length>1?bearing(r.coords[0],r.coords[1]):0;N.shown=r.coords[0];r.actions.forEach(a=>a.said={});updateReady();
+  if(offlineFor(r)&&dmap._hbTiles&&!/hereapi/.test(dmap._hbTiles._url||''))swapTiles(dmap,dmap._hbTiles);
   dmap.invalidateSize();dmap.setView(r.coords[0],17);syncTraffic(dmap);setTimeout(()=>placeCar(true),80);
   clearInterval(trafT);if(!sim){trafT=setInterval(liveCheck,300000);setTimeout(()=>{checkIncidents().catch(()=>{});},15000);}
   setTimeout(()=>{dmap.invalidateSize();layoutDrive();},60);
@@ -967,6 +980,7 @@ function onPos(pos){
   else if(onRoad){const r=N.r,i=Math.min(m.idx,r.coords.length-2);hd=bearing(r.coords[i],r.coords[i+1]);}
   if(hd!=null){let d=((hd-N.heading+540)%360)-180;N.heading=(N.heading+d*0.6+360)%360;}
   placeCar();gpsState();
+  if(N.stop&&!N.stop.done&&hav(p,[N.stop.lat,N.stop.lng])<120){N.stop.done=true;logA('info','Fuel stop reached',N.stop.name||'');}
   if(N.suspended){
     if(N.suspended.reason==='off'){N.backCount=onRoad?(N.backCount||0)+1:0;if(N.backCount>=3){N.suspended=null;N.degraded=null;N.backCount=0;speak('Back on route.');logA('info','Back on route','Guidance resumed');}}
     else if(N.suspended.until!=null&&N.along>N.suspended.until+50){N.suspended=null;N.degraded=null;speak('Guidance resumed.');}
@@ -988,7 +1002,8 @@ async function reroute(p,why){
   if(!N||N.rerouting)return;
   const sid=N.id;N.rerouting=true;N.lastReroute=Date.now();N.offCount=0;
   speak(why?'Road closed ahead. Finding a way round.':'Rerouting.');showAlert('warn',why?'Road closed ahead':'Rerouting',why?'Finding a lorry route round the closure…':'You left the route. Finding a new lorry route…',why?8000:5000);
-  try{const rs=await getRoutes(p,[N.to.lat,N.to.lng],null,true,N.profile);
+  const stop=N.stop&&!N.stop.done?N.stop:null;
+  try{const rs=await getRoutes(p,[N.to.lat,N.to.lng],null,true,N.profile,null,stop);
     if(!N||N.id!==sid)return;
     const r=rs.find(x=>!x.critical);
     if(!r){N.suspended={reason:why?'closed':'off',until:why&&N.closedAt?N.closedAt:null};N.degraded='No restriction-free route found';showAlert('bad','No lorry route found from here','Every route HERE found has a restriction for your lorry. Stop when safe and check the road signs.',60000);speak('Warning. No lorry route found from here. Stop when it is safe.');logA('bad','Reroute refused','All routes found had a restriction');renderChips();return;}
@@ -1003,12 +1018,12 @@ function curSpan(){const s=N.r.spans;let cur=null;for(const x of s){if(x.offset<
    Signed lower limits always apply. Road type comes from HERE street attributes when available. */
 function inScotland(p){if(!p)return false;const[la,lo]=p;if(la<54.6)return false;if(la>55.82)return true;return la>54.98+(lo+3.07)*((55.81-54.98)/(3.07-2.03));}
 function vehicleLimit(road,sp,pos){
-  const pf=(N&&N.profile)||profileNow();if(!(pf.gross>7500))return road;
+  const pf=(N&&N.profile)||profileNow();vehicleLimit.est=false;if(!(pf.gross>7500))return road;
   const at=(sp&&sp.streetAttributes)||[];const mway=at.includes('motorway');const dual=mway||at.includes('dividedRoad')||at.includes('controlledAccess');
   const sc=inScotland(pos);let cap;
   if(mway)cap=60;else if(dual)cap=sc?50:60;else if(at.length)cap=sc?40:50;
-  else cap=road>=70?(sc?50:60):(sc?40:50);  // no road type: 70 roads are dual/motorway, 60 roads single
-  return Math.min(road,cap);
+  else{cap=road>=70?(sc?50:60):(sc?40:50);vehicleLimit.est=road>cap;return Math.min(road,cap);}  // no road type: assume the lower limit
+  vehicleLimit.est=false;return Math.min(road,cap);
 }
 function update(){
   if(!N)return;const r=N.r,along=N.along;
@@ -1030,7 +1045,7 @@ function update(){
   $('road').textContent=(roadName?roadName+' · ':'')+'To '+N.to.name;
   const road=sp&&sp.speedLimit?Math.round(mph(sp.speedLimit)/5)*5:null;
   const lim=road?vehicleLimit(road,sp,N.shown||N.last):null;
-  const sg=$('spdSign');if(lim){sg.style.display='flex';sg.textContent=lim;$('spdLbl').style.display='block';const lm=((N.profile||profileNow()).limiter)||0;$('spdLbl').textContent=(lim<road?'YOUR LIMIT · road '+road:'ROAD LIMIT')+(lm&&lm<lim?' · limiter '+lm:'');}else{sg.style.display='none';$('spdLbl').style.display='none';}
+  const sg=$('spdSign');if(lim){sg.style.display='flex';sg.textContent=lim;$('spdLbl').style.display='block';const lm=((N.profile||profileNow()).limiter)||0;$('spdLbl').textContent=(lim<road?(vehicleLimit.est?'EST. LIMIT · road ':'YOUR LIMIT · road ')+road:'ROAD LIMIT')+(lm&&lm<lim?' · limiter '+lm:'');}else{sg.style.display='none';$('spdLbl').style.display='none';}
   const cur=Math.round(mph(N.spd||0));$('spdCur').textContent=cur+' mph';$('spdCur').style.color=lim&&cur>lim+2?'var(--badt)':'var(--sub)';
   // voice prompts
   const gap=next.at-((r.actions[ni-1]||{at:0}).at);const nowTh=Math.max(60,(N.spd||10)*6);
@@ -1072,8 +1087,10 @@ function endDrive(arrived){
   $('drive').classList.remove('on');$('alertbox').style.display='none';
   clearPlan();show(arrived?'alerts':'plan');if(!arrived)toast('Route cancelled',2500);
 }
+let planGen=0,planRunning=0;const STALE='__stale__';
 function invalidateRoute(){
-  if(!routes.length||N)return;fuelStop=null;$('fuelBox').style.display='none';
+  if(N)return;planGen++;
+  if(!routes.length)return;fuelStop=null;$('fuelBox').style.display='none';$('offBox').style.display='none';
   routes=[];selIdx=0;carSum=null;delete S.plan;save();
   if(pmap){pLayers.forEach(l=>pmap.removeLayer(l));}pLayers=[];
   $('routes').innerHTML='';['startBtn','simBtn','favBtn','clearBtn','remBtn'].forEach(id=>$(id).style.display='none');
@@ -1081,7 +1098,7 @@ function invalidateRoute(){
   $('planErr').textContent='Trip changed. Tap Find lorry route to plan it again.';
 }
 function clearPlan(){
-  fuelStop=null;$('fuelBox').style.display='none';routes=[];selIdx=0;compTarget=null;carSum=null;toSel=null;fromSel=null;S.last=null;save();
+  fuelStop=null;$('fuelBox').style.display='none';$('offBox').style.display='none';routes=[];selIdx=0;compTarget=null;carSum=null;toSel=null;fromSel=null;S.last=null;save();
   if(pmap){pLayers.forEach(l=>pmap.removeLayer(l));}pLayers=[];
   if(dmap&&dRoute){dmap.removeLayer(dRoute);dRoute=null;}
   $('routes').innerHTML='';$('planErr').textContent='';$('toIn').value='';$('fromIn').value='';$('depIn').value='';$('toSug').innerHTML='';$('fromSug').innerHTML='';
@@ -1213,11 +1230,13 @@ $('calcBtn').onclick=async()=>{
     if(out.critical)throw new Error('The route there has a restriction for your lorry, so this leave time can\'t be used. Check the venue\'s lorry directions or plan the trip on the Plan tab.');
     const bv=$('cBack').value;let backAt=null;if(bv){backAt=new Date(c.date+'T'+bv);if(backAt<new Date())backAt=null;}c.backTime=bv||null;
     let back=null;try{back=(await getRoutes([d.lat,d.lng],from,backAt?backAt.toISOString():null,false))[0];}catch(e){}
-    calc=Object.assign(c,{leaveAt:leave.toISOString(),outMin:Math.round(out.dur/60),backMin:back?Math.round(back.dur/60):null});
+    const backStatus=!back?'unchecked':back.critical?'restricted':'ok';
+    calc=Object.assign(c,{leaveAt:leave.toISOString(),outMin:Math.round(out.dur/60),backMin:back?Math.round(back.dur/60):null,backStatus});
     $('compResult').innerHTML='<div style="background:var(--in);border:1px solid var(--line);border-radius:12px;padding:12px"><div class="small mut">Leave '+(S.home?'home':'here')+' by</div><div class="leave">'+fmtClock(leave)+'</div><div class="small" style="color:var(--sub)">'+dayStr(leave)+' · arrive by '+fmtClock(arriveBy)+' · class '+fmtClock(classAt)+'</div>'
       +(usedLast?'<div class="small" style="color:var(--warn);margin-top:6px">Your last drive here took '+formVenue.lastDriveMin+' min, so that\'s used instead of the '+Math.round(out.dur/60)+' min estimate.</div>':'')
       +(leave<new Date()?'<div class="small" style="color:var(--badt);margin-top:6px">That time has already passed.</div>':'')
-      +routeLine('There',out)+(back?routeLine('Home'+(bv?' (leaving '+bv+')':''),back):'<div class="small mut" style="margin-top:8px">Couldn\'t check the route home.</div>')+'</div>';
+      +routeLine('There',out)+(back?routeLine('Home'+(bv?' (leaving '+bv+')':''),back):'')
+      +(backStatus!=='ok'?'<div style="margin-top:10px;padding:10px;border-radius:10px;background:var(--badbg);color:var(--bad)"><b>Route home not ready to drive.</b> '+(backStatus==='restricted'?'The route HERE found has a restriction for your lorry.':'It couldn\'t be checked.')+' Plan the drive home on the day from the Plan tab.</div>':'')+'</div>';
     $('saveComp').style.display='flex';
   }catch(e){$('compErr').textContent=e.message;}
   btn.disabled=false;btn.textContent='Work out when to leave';
@@ -1248,7 +1267,7 @@ function renderShows(){
   $('compList').innerHTML=up.length?up.map(c=>{const v=S.venues.find(x=>x.id===c.venueId)||{name:'?'};const cl=classDate(c);
     return '<div class="card" style="margin-bottom:10px"><div class="row"><b style="font-size:16px">'+esc(v.name)+'</b><span class="small mut">'+dayStr(cl)+'</span></div>'
     +'<div class="row" style="justify-content:flex-start;gap:10px;align-items:baseline;margin-top:6px"><span class="leave" style="font-size:28px">'+fmtClock(new Date(c.leaveAt))+'</span><span class="small mut">leave · class '+esc(c.time)+'</span></div>'
-    +'<div class="small" style="color:var(--sub)">'+c.outMin+' min there'+(c.backMin?' · '+c.backMin+' min home':'')+'</div>'
+    +'<div class="small" style="color:var(--sub)">'+c.outMin+' min there'+(c.backMin?' · '+c.backMin+' min home':'')+'</div>'+(c.backStatus&&c.backStatus!=='ok'?'<div class="small" style="color:var(--bad);margin-top:4px">Route home '+(c.backStatus==='restricted'?'has a restriction':'not checked')+'. Plan it on the day.</div>':'')
     +'<div class="chips" style="margin-top:10px"><button class="lb" data-a="go" data-id="'+c.id+'">Drive there</button><button class="lb" data-a="home" data-id="'+c.id+'">Drive home</button><button class="lb" data-a="cal" data-id="'+c.id+'">Add to calendar</button><button class="lb d" data-a="del" data-id="'+c.id+'">Delete</button></div></div>';}).join(''):'<div class="hint" style="margin-bottom:10px">No competitions planned yet.</div>';
   $('compList').querySelectorAll('button').forEach(b=>b.onclick=()=>{const c=S.comps.find(x=>x.id===b.dataset.id);if(!c)return;const v=S.venues.find(x=>x.id===c.venueId);
     if(b.dataset.a==='go')goDrive(c,false);else if(b.dataset.a==='home')goDrive(c,true);
@@ -1423,6 +1442,43 @@ bindSuggest($('toIn'),$('toSug'),v=>{toSel=v;compTarget=null;invalidateRoute();}
 $('routeBtn').onclick=planRoute;
 $('startBtn').onclick=()=>startDrive(false);
 $('simBtn').onclick=()=>startDrive(true);
+/* ---------- download a trip for no signal ---------- */
+// Map tiles along the route are kept on the phone for up to 7 days (HERE allows short-term caching).
+const TRIP_CACHE='hbnav-trip';
+function routeSig(r){return r?(r.calcAt||0)+'|'+r.coords.length+'|'+Math.round(r.total):'';}
+function offlineFor(r){return !!(r&&S.offline&&S.offline.sig===routeSig(r)&&Date.now()-S.offline.at<7*864e5);}
+function tilesFor(r){const out=new Map(),R2=Math.PI/180;
+  const t=(la,lo,z)=>{const n=2**z;return[Math.floor((lo+180)/360*n),Math.floor((1-Math.log(Math.tan(la*R2)+1/Math.cos(la*R2))/Math.PI)/2*n)];};
+  const add=(z,x,y)=>out.set(z+'/'+x+'/'+y,[z,x,y]);
+  const plan=[[16,300],[15,600],[14,1200],[13,2500]];
+  for(const[z,buf]of plan){let last=-1e9;for(let i=0;i<r.coords.length;i++){if(r.cum[i]-last<buf*0.6&&i<r.coords.length-1)continue;last=r.cum[i];const[la,lo]=r.coords[i],dl=buf/111320,dg=buf/(111320*Math.cos(la*R2));
+    const[x1,y1]=t(la+dl,lo-dg,z),[x2,y2]=t(la-dl,lo+dg,z);for(let x=x1;x<=x2;x++)for(let y=y1;y<=y2;y++)add(z,x,y);}}
+  let la1=90,la2=-90,lo1=180,lo2=-180;r.coords.forEach(c=>{la1=Math.min(la1,c[0]);la2=Math.max(la2,c[0]);lo1=Math.min(lo1,c[1]);lo2=Math.max(lo2,c[1]);});
+  for(const z of[10,11,12]){const[x1,y1]=t(la2+0.05,lo1-0.07,z),[x2,y2]=t(la1-0.05,lo2+0.07,z);for(let x=x1;x<=x2;x++)for(let y=y1;y<=y2;y++)add(z,x,y);}
+  return[...out.values()];}
+async function appCached(){try{return !!(await caches.match('./index.html'))&&!!(await caches.match('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'));}catch(e){return false;}}
+let offBusy=false;
+async function renderOffline(){const box=$('offBox'),r=routes[selIdx];if(!r||!('caches' in window)){box.style.display='none';return;}
+  const app=await appCached();if(r!==routes[selIdx])return;const map=offlineFor(r),n=tilesFor(r).length,mb=Math.max(1,Math.round(n*0.02));
+  const tick=(ok,t)=>'<span style="color:'+(ok?'var(--ok)':'var(--mut)')+'">'+(ok?'✓':'○')+' '+t+'</span>';
+  box.innerHTML='<div class="row"><b>No-signal ready</b><span class="small">'+tick(app,'App')+' &nbsp;'+tick(!!S.plan,'Route')+' &nbsp;'+tick(map,'Map')+'</span></div>'
+    +(map?'<div class="small mut" style="margin-top:6px">Map along this route is saved on the phone ('+S.offline.tiles+' pieces). Kept for 7 days. Guidance, voice and the speed sign work without signal; traffic, re-routes and fuel prices need signal.</div>'
+      :'<div class="small mut" style="margin-top:6px">Save the map along this route so it still shows if you lose signal. About '+n+' map pieces (~'+mb+' MB): best on Wi-Fi. Uses your free HERE allowance.</div><button class="btn sec" id="offBtn" style="margin-top:8px">'+(S.apiKey?'Download map for no signal':'Needs your HERE key (Truck tab)')+'</button>');
+  box.style.display='block';const b=$('offBtn');if(b){b.disabled=!S.apiKey||offBusy;b.onclick=()=>downloadTrip(r);}}
+async function downloadTrip(r){if(offBusy)return;const list=tilesFor(r),u=usageNow(),left=usageLimit('tiles')-(u.c.tiles||0);
+  if(S.prefs.keepFree!==false&&list.length>left){toast('Not enough free HERE map tiles left this month ('+left+' left, '+list.length+' needed).',6000);return;}
+  if(navigator.connection&&navigator.connection.type==='cellular'&&!confirm('You seem to be on mobile data. Download about '+Math.round(list.length*0.02)+' MB?'))return;
+  offBusy=true;const b=$('offBtn');let done=0,fail=0,bytes=0;const st=isDay()?'explore.day':'explore.night';
+  try{await caches.delete(TRIP_CACHE);const c=await caches.open(TRIP_CACHE);
+    const one=async([z,x,y])=>{const url='https://maps.hereapi.com/v3/base/mc/'+z+'/'+x+'/'+y+'/png8?style='+st+'&size=512&apiKey='+encodeURIComponent(S.apiKey);
+      try{countUse('tiles');const res=await fetch(url);if(!res.ok)throw 0;const bl=await res.blob();bytes+=bl.size;await c.put('https://hbnav.trip/'+z+'/'+x+'/'+y,new Response(bl,{headers:{'Content-Type':res.headers.get('Content-Type')||'image/png'}}));}catch(e){fail++;}
+      done++;if(b)b.textContent='Downloading… '+Math.round(done/list.length*100)+'%';};
+    for(let i=0;i<list.length;i+=6){await Promise.all(list.slice(i,i+6).map(one));if(r!==routes[selIdx]&&!N)throw new Error('cancelled');}
+    if(fail>list.length*0.1)throw new Error(fail+' map pieces failed');
+    S.offline={sig:routeSig(r),at:Date.now(),tiles:list.length-fail,mb:Math.round(bytes/1048576)};save();toast('Map saved for no signal ('+S.offline.mb+' MB).',3000);}
+  catch(e){toast(e.message==='cancelled'?'Download stopped: the route changed.':'Download failed: '+e.message+'. Try again with better signal.',5000);}
+  offBusy=false;renderOffline();}
+function purgeOldTrip(){if(S.offline&&Date.now()-S.offline.at>=7*864e5){delete S.offline;save();try{caches.delete(TRIP_CACHE);}catch(e){}}}
 $('remBtn').onclick=()=>{const s=routes[selIdx];if(!s||!routes.to)return;let v=venueOf(routes.to);
   if(s.usual){if(v){delete v.route;save();}toast('Usual route forgotten. Next time you get the best route of the moment.',3000);s.usual=false;drawRoutes(true);return;}
   if(!v){$('favBtn').onclick();v=venueOf(routes.to)||S.venues[S.venues.length-1];}
@@ -1432,7 +1488,7 @@ $('remBtn').onclick=()=>{const s=routes[selIdx];if(!s||!routes.to)return;let v=v
 $('favBtn').onclick=()=>{if(!routes.to)return;const v={id:uid(),name:routes.to.name,lat:routes.to.lat,lng:routes.to.lng,notes:''};S.venues.push(v);compTarget={venueId:v.id};save();renderFavs();$('favBtn').style.display='none';toast('Saved as a venue. Add notes on the Shows tab.');};
 $('endBtn').onclick=()=>endDrive(false);
 let timeMode='leave';
-function setTimeMode(m){timeMode=m;$('modeLeave').setAttribute('aria-pressed',m==='leave');$('modeArrive').setAttribute('aria-pressed',m==='arrive');
+function setTimeMode(m){if(m!==timeMode&&$('depIn').value)invalidateRoute();timeMode=m;$('modeLeave').setAttribute('aria-pressed',m==='leave');$('modeArrive').setAttribute('aria-pressed',m==='arrive');
   $('modeLeave').style.cssText+=';color:'+(m==='leave'?'#0E1116':'var(--txt)')+';background:'+(m==='leave'?'var(--acc)':'var(--in)');
   $('modeArrive').style.cssText+=';color:'+(m==='arrive'?'#0E1116':'var(--txt)')+';background:'+(m==='arrive'?'var(--acc)':'var(--in)');}
 $('modeLeave').onclick=()=>{setTimeMode('leave');updateTimeLbl();};$('modeArrive').onclick=()=>{setTimeMode('arrive');updateTimeLbl();};setTimeMode('leave');
@@ -1485,7 +1541,7 @@ $('hazBtn').onclick=()=>{if(N&&N.last){logA('warn','Hazard logged',N.last[0].toF
 $('clearFeed').onclick=()=>{S.feed=[];S.lastSummary=null;save();renderFeed();};
 window.addEventListener('resize',()=>{if(N)layoutDrive();});
 
-if(S.fuelKeys){delete S.fuelKeys;save();}
+if(S.fuelKeys){delete S.fuelKeys;save();}purgeOldTrip();
 applyTheme(true);setInterval(()=>applyTheme(false),5*60e3);
 if(!S.plan||Date.now()-S.plan.at>36*3600e3)resetTrip();applyLayout();truckLine();renderFavs();initPmap();restorePlan();updateTimeLbl();renderBadge();
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});

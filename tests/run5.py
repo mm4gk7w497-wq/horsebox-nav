@@ -1,0 +1,30 @@
+import os; APP=os.environ.get('APP_DIR',os.path.abspath(os.path.join(os.path.dirname(__file__),'..')))
+import asyncio,json
+exec(open('run.py').read().split('async def main')[0])
+async def main():
+    async with async_playwright() as p:
+        b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+        ctx=await b.new_context(service_workers='block',viewport={'width':390,'height':844},accept_downloads=True)
+        pg=await ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
+        pg.on('dialog',lambda d:asyncio.ensure_future(d.accept()))
+        async def h(r):
+            u=r.request.url
+            if u.startswith('https://app.test/'): return await r.fulfill(path=APP+'/'+(u.split('/')[-1] or 'index.html'))
+            if 'leaflet-rotate' in u: return await r.fulfill(path='node_modules/leaflet-rotate/dist/leaflet-rotate.js')
+            if 'unpkg.com/leaflet' in u: return await r.fulfill(path='node_modules/leaflet/dist/'+u.split('/')[-1])
+            return await r.fulfill(status=204,body='')
+        await pg.route('**/*',h)
+        await pg.add_init_script("if(!sessionStorage.x){sessionStorage.x=1;localStorage.setItem('hbnav.v1',JSON.stringify({apiKey:'MYKEY',mapStyle:'osm',truck:{h:3.5,w:2.5,l:8.2,axles:2,gross:12000},venues:[{id:'v1',name:'Bicton Arena',lat:50.6,lng:-3.3,notes:'Left after gate'}]}))}")
+        await pg.goto('https://app.test/index.html')
+        await pg.click('.tabs button[data-v=truck]')
+        async with pg.expect_download() as dl: await pg.click('#backupBtn')
+        path=await (await dl.value).path(); print('BACKUP keys:',list(json.load(open(path))['state'].keys())[:8])
+        await pg.evaluate("S.apiKey='';S.venues=[];S.truck.h=null;save()")
+        await pg.set_input_files('#restoreIn',path); await pg.wait_for_timeout(2500)
+        print('RESTORED:',await pg.evaluate("[S.apiKey,S.truck.h,S.venues.map(v=>v.name+':'+v.notes)]"))
+        bad='/tmp/bad.json'; open(bad,'w').write('{"x":1}')
+        await pg.click('.tabs button[data-v=truck]'); await pg.set_input_files('#restoreIn',bad); await pg.wait_for_timeout(500)
+        print('BAD FILE toast:',await pg.inner_text('#toast'))
+        await pg.screenshot(path='backup.png',full_page=True)
+        print('ERRORS:',errs); await b.close()
+asyncio.run(main())

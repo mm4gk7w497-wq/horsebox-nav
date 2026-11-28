@@ -1,24 +1,26 @@
 // Horsebox Nav offline shell.
 // The app page is fetched fresh whenever there is signal (so updates arrive straight away),
 // and served from the phone when there is no signal. Icons and the map library are kept on the phone.
-const CACHE = 'hbnav-v3';
-const SHELL = [
-  './',
-  './index.html',
-  './manifest.webmanifest',
-  './icon-180.png',
-  './icon-512.png',
+// Map pieces saved with "Download map for no signal" are served when the network can't be reached.
+const CACHE = 'hbnav-v4';
+const TRIP = 'hbnav-trip';
+const LOCAL = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-512.png'];
+const CDN = [
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
   'https://unpkg.com/leaflet-rotate@0.6.2/dist/leaflet-rotate.js'
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));
+  // The app's own files must all arrive, or this update isn't installed (the old version keeps working).
+  e.waitUntil(caches.open(CACHE).then(async c => {
+    await c.addAll(LOCAL);
+    await Promise.all(CDN.map(u => c.match(u).then(hit => hit || caches.match(u)).then(hit => hit ? c.put(u, hit) : c.add(u)).catch(() => {})));
+  }).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== TRIP).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 function timeout(ms) { return new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms)); }
@@ -27,21 +29,34 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  // Never cache live map, traffic, search or routing data.
+  // HERE base map pieces: live when there's signal, the saved trip copy when there isn't.
+  const m = url.hostname === 'maps.hereapi.com' && url.pathname.match(/^\/v3\/base\/mc\/(\d+)\/(\d+)\/(\d+)\//);
+  if (m) {
+    const key = 'https://hbnav.trip/' + m[1] + '/' + m[2] + '/' + m[3];
+    e.respondWith(caches.open(TRIP).then(c => c.match(key)).then(saved => {
+      if (!saved) return fetch(req);
+      if (self.navigator && self.navigator.onLine === false) return saved;
+      return Promise.race([fetch(req), timeout(4000)]).then(res => res.ok ? res : saved).catch(() => saved);
+    }));
+    return;
+  }
+  // Never cache other live map, traffic, search or routing data.
   if (url.hostname.endsWith('hereapi.com') || url.hostname.endsWith('openstreetmap.org')) return;
 
   const isPage = req.mode === 'navigate' || (url.origin === location.origin && /\/(index\.html)?$/.test(url.pathname));
   if (isPage) {
-    // Network first, phone copy if there's no signal (or it takes too long).
+    // Network first; only a good page replaces the phone copy.
     e.respondWith(
       Promise.race([fetch(req), timeout(5000)])
-        .then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put('./index.html', copy)); return res; })
+        .then(res => {
+          if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put('./index.html', copy)); return res; }
+          return caches.match('./index.html').then(r => r || res);
+        })
         .catch(() => caches.match('./index.html').then(r => r || caches.match('./')))
     );
     return;
   }
   if (url.origin === location.origin || url.hostname === 'unpkg.com') {
-    // Phone copy first, then the network.
     e.respondWith(
       caches.match(req).then(hit => hit || fetch(req).then(res => {
         if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
