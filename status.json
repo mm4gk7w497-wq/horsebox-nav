@@ -1,0 +1,14 @@
+{
+ "at": "2026-11-29T20:52:49.277554Z",
+ "from": "mac",
+ "ok": true,
+ "error": "",
+ "log": [
+  "token ok",
+  "8165 forecourts, 8158 price records",
+  "sample site: {\"node_id\": \"4882e3fee979cfefa29a8777ce57ca0ecea27b4f12ba7fb538ed0855d6b0af1c\", \"public_phone_number\": \"+448003234040\", \"trading_name\": \"PONTYPOOL SUPERSTORE - PETROL FILLING STATION\", \"is_same_trading_and_brand_name\": false, \"brand_name\": \"TESCO\", \"temporary_closure\": false, \"permanent_closure\": false, \"permanent_closure_date\": null, \"is_motorway_service_station\": false, \"is_supermarket_service_station\": true, \"location\": {\"address_line_1\": \"LOWER BRIDGE STREET\", \"address_line_2\": \"\", \"city\": \"",
+  "sample site keys: ['amenities', 'brand_name', 'fuel_types', 'is_motorway_service_station', 'is_same_trading_and_brand_name', 'is_supermarket_service_station', 'location', 'node_id', 'opening_times', 'permanent_closure', 'permanent_closure_date', 'public_phone_number', 'temporary_closure', 'trading_name']",
+  "sample price: {\"node_id\": \"18f3cb9b478c27b414f2649048a528a887764fc2f8e0016e65dd46643eb17d1c\", \"public_phone_number\": \"+441482642158\", \"trading_name\": \"Sewell on the go Hull West\", \"fuel_prices\": [{\"fuel_type\": \"E5\", \"price\": 178.9, \"price_last_updated\": \"2026-11-29T20:41:11.000Z\", \"price_change_effective_timestamp\": \"2026-11-29T20:34:48.000Z\"}, {\"fuel_type\": \"E10\", \"price\": 157.9, \"price_last_updated\": \"2026-11",
+  "916 South West forecourts with diesel prices"
+ ]
+}
