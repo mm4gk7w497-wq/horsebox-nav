@@ -38,8 +38,7 @@ async def main():
         chk('no prices for stale data',not any(p in t for p in ['141.9','149.9','159.9','120.9']))
         chk('no fuel-stop controls for stale','Add stop' not in t and 'Remove stop' not in t)
         await pg.screenshot(path='v7_fuel_stale.png',full_page=True)
-        # No need to click endBtn - we're not in simulation mode, just checking display
-        chk('stale errors',not errs,errs); await ctx.close()
+        await pg.wait_for_timeout(500); chk('stale errors',not errs,errs); await ctx.close()
         # Missing data test: fuel endpoint returns 404
         ctx,pg,errs=await mk(b); await pg.route('**/raw.githubusercontent.com/**',lambda r:r.fulfill(status=404,body=''))
         await plan(pg); await pg.wait_for_timeout(500); chk('no data yet -> hidden quietly',not await pg.is_visible('#fuelBox') and not errs,errs); await ctx.close()
