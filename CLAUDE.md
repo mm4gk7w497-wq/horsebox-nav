@@ -79,3 +79,27 @@ For each completed development task, report:
 - The speed sign shows the vehicle's legal limit for goods vehicles (GB rules, Scotland separately) and never exceeds the signed limit; an unknown road type shows "EST. LIMIT" using the lower limit.
 - HERE usage: "Keep it free" pauses services at their free monthly amount; offline map pieces are kept no longer than 7 days.
 - Never store the HERE key, Fuel Finder credentials or GitHub tokens in the repository; they live on the owner's devices only.
+
+## Shared AI collaboration
+
+Horsebox Nav uses a shared collaboration system between ChatGPT, Claude Code, Codex and their Gateway environments.
+
+All assistants must read and follow docs/AI-COLLABORATION.md and AGENTS.md in addition to the existing project rules.
+
+- Claude Code remains the lead developer.
+- ChatGPT provides architecture, design, planning and primary independent reviews.
+- Codex provides additional independent technical reviews and explicitly assigned development work.
+- Gateway environments inherit their respective assistant's assigned role.
+- Only one assistant may implement a particular task at a time.
+- No assistant may independently review its own implementation as an independent reviewer.
+- GitHub issues and pull requests remain the shared collaboration record.
+- Automated implementation requires verifiable owner authorisation and the exact owner-applied approved label.
+- Automated Codex reviews require the owner-applied codex-review label and explicit authorisation for the exact pull request head SHA.
+- Only the owner may apply or remove approval and correction-trigger labels.
+- Review corrections remain limited to the original authorised scope and a maximum of three automated correction rounds.
+- Every merge into main requires separate, explicit owner authorisation for the reviewed commit SHA because main is the live GitHub Pages application.
+- No assistant or scheduled routine may automatically merge, deploy or release.
+
+All existing routing safety, vehicle restriction, offline navigation, iPhone compatibility, testing, security and privacy requirements remain in force.
+
+If instructions conflict or authorisation is unclear, stop and ask the project owner.
