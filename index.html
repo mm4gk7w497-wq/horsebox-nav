@@ -1692,6 +1692,7 @@ $('pTraffic').onclick=$('trafBtn').onclick;$('trafRound').onclick=$('trafBtn').o
 $('pMeBtn').onclick=async()=>{if(here)showMe(here,true);try{showMe(await locate(),true);}catch(e){toast(e.message,5000);}};
 $('hazBtn').onclick=()=>{if(N&&N.last){logA('warn','Hazard logged',N.last[0].toFixed(5)+', '+N.last[1].toFixed(5));toast('Hazard logged in Alerts',1500);}};
 $('clearFeed').onclick=()=>{S.feed=[];S.lastSummary=null;save();renderFeed();};
+// Controlled Codex application review test (no behavioural change).
 window.addEventListener('resize',()=>{if(N)layoutDrive();});
 
 if(S.fuelKeys){delete S.fuelKeys;save();}purgeOldTrip();
