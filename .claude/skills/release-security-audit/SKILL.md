@@ -86,8 +86,19 @@ Must return zero results for actual credentials.
 
 ## 10. Rollback
 
+**Controlled procedure — no direct push to main.**
+
 If issue found post-merge:
-1. `git revert <merge-commit>` on `main`
-2. Push revert — GitHub Pages deploys previous version
-3. Owner notified immediately
-4. Root cause investigated on fix branch
+1. **Create rollback branch:** `git checkout -b rollback/<issue-id> main`
+2. **Revert on branch:** `git revert <merge-commit>` (creates revert commit)
+3. **Open PR:** `task/rollback-<issue-id>` targeting `main` with full description
+4. **Owner authorisation required:** Exact rollback commit SHA, "authorise rollback" command
+5. **Merge after approval:** Only then merge PR — GitHub Pages deploys previous version
+6. **Owner notified** immediately via PR and direct message
+7. **Root cause investigated** on separate fix branch (`task/fix-<issue-id>`)
+
+**Testing gates distinction:**
+- **Application changes** (index.html, sw.js, manifest.webmanifest, tools/*, tests/*): Full test suite required — `cd tests && ./run_all.sh` (zero FAIL, crash, timeout), GitHub Actions Tests workflow passes on PR, manual iPhone Safari Web Inspector verification.
+- **Documentation-only changes** (`.claude/skills/*`, `docs/*`, `README.md`, `AGENTS.md`, `CLAUDE.md`): Static validation only — `git diff --stat origin/main HEAD` shows only documented files, no application code modified, no CI/test runs required.
+
+**No rollback without owner approval.** No direct push to `main` under any circumstance.
