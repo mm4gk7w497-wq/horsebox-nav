@@ -327,3 +327,13 @@ No scheduled routine may merge or release automatically.
 If assistants disagree about safety, implementation or readiness, present the evidence, affected files, commit SHA and unresolved risks to the owner.
 
 The owner makes the final decision.
+
+## 17. Role assignments
+Assistant names in this repository (Claude / Claude Code, ChatGPT, Codex, gateway environments) stand for roles, not fixed providers:
+- Claude / Claude Code → Lead developer
+- ChatGPT → Independent reviewer
+- Codex → Technical reviewer
+- Gateway environments (OmniRoute) → inherit the role they are assigned
+
+The owner sets which provider currently holds each role in `roles.md` of the private repository `mm4gk7w497-wq/universal-memory`. If that file assigns a role to a different provider, every rule written here for the old name applies to the new provider, and the old provider loses that role. The owner's authority, task authorisation, independent review and publication rules do not change with the provider.
+Issue-title prefixes such as `[ChatGPT]` keep their meaning: they mark work coming from the Independent reviewer role, whichever provider holds it.

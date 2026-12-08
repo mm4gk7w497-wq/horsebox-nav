@@ -1,5 +1,7 @@
 # CLAUDE.md — Horsebox Nav
 
+> Assistant names in this file stand for roles, not fixed providers. Current assignments: `roles.md` in `mm4gk7w497-wq/universal-memory`; see "Role assignments" in `docs/AI-COLLABORATION.md`.
+
 Shared development rules for Claude Code and ChatGPT working on Horsebox Nav, a lorry sat-nav web app for a 12-tonne horsebox (iPhone PWA, hosted on GitHub Pages).
 
 ## Roles

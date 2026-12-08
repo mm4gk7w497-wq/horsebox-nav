@@ -1,5 +1,7 @@
 # AGENTS.md — Horsebox Nav
 
+> Assistant names in this file stand for roles, not fixed providers. Current assignments: `roles.md` in `mm4gk7w497-wq/universal-memory`; see "Role assignments" in `docs/AI-COLLABORATION.md`.
+
 ## Required reading
 
 Before starting any task, read:
