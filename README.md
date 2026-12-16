@@ -115,3 +115,63 @@ The GitHub "Fuel prices" job is kept, but its schedule is paused, because Fuel F
   - a fuel stop with a re-route
   - a 2-hour session
   - portrait and landscape layouts
+
+## 10. How to run and test
+
+### Prerequisites
+- Node.js (includes npm) - installed on your system
+- Python 3 - installed on your system
+- Playwright and Chrome/Chromium - installed during setup
+
+### Install test dependencies
+```bash
+cd tests && npm install leaflet@1.9.4 leaflet-rotate@0.6.2
+```
+
+### Run all browser tests
+```bash
+cd tests && ./run_all.sh
+```
+
+### Run individual tests
+```bash
+cd tests && python3 run1.py
+```
+(Ejecuta tests específicos como `run1.py`, `run2.py`, etc.)
+
+### Run tests with Python directly
+```bash
+cd tests && python3 -m pytest run1.py -v
+```
+
+### Start a local development server
+Since there is no build step, you can open `index.html` directly in a browser or serve it locally:
+
+```bash
+cd .. && npx serve .
+```
+
+O visita `index.html` directamente desde tu sistema de archivos (requiere habilitar servicios locales en el navegador para que funcionen los service workers).
+
+### Mac fuel price sync setup (optional)
+```bash
+# Install
+bash <(curl -fsSL https://raw.githubusercontent.com/mm4gk7w497-wq/horsebox-nav/main/tools/mac/install.sh)
+
+# Update prices
+/usr/bin/python3 ~/Library/Application\ Support/HorseboxFuel/fuel_mac.py
+
+# Uninstall
+bash <(curl -fsSL https://raw.githubusercontent.com/mm4gk7w497-wq/horsebox-nav/main/tools/mac/uninstall.sh)
+```
+
+### Verify files exist
+Los siguientes archivos deben existir en el repositorio:
+- `index.html` - Main app (HTML, CSS, JS in one file)
+- `sw.js` - Service worker for offline support
+- `manifest.webmanifest` - PWA manifest
+- `tests/run_all.sh` - Test runner script
+- `tools/fuel_sync.py` - Fuel price sync script
+- `tools/mac/install.sh` - Mac installer script
+- `tools/mac/uninstall.sh` - Mac uninstaller script
+- `tools/mac/fuel_mac.py` - Mac fuel sync script
