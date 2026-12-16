@@ -115,3 +115,19 @@ The GitHub "Fuel prices" job is kept, but its schedule is paused, because Fuel F
   - a fuel stop with a re-route
   - a 2-hour session
   - portrait and landscape layouts
+
+## 10. Cómo ejecutar y probar
+Solo se listan comandos que existen en el repositorio (`tests/run_all.sh`, `tests/README.md`, `.github/workflows/tests.yml`); lo que no existe figura como "no disponible".
+
+**Requisitos de las pruebas** (los mismos que usa el workflow **Tests**): Python 3 con Playwright, Node.js/npm, bash y Google Chrome en `/usr/bin/google-chrome` (ruta fija en `tests/run.py`, es decir, Linux).
+
+| Qué | Comando | Notas |
+|---|---|---|
+| Instalar (Python) | `pip install playwright` | Igual que en `tests.yml` |
+| Instalar (JavaScript) | `cd tests && npm install --no-save leaflet@1.9.4 leaflet-rotate@0.6.2` | Es el comando de `tests.yml`. Sin `--no-save` (como en la sección 9) npm crea `tests/package.json` y `tests/package-lock.json`, que no están en `.gitignore`. Debe hacerse dentro de `tests/`: `run.py` lee `node_modules/` de la carpeta actual |
+| Arrancar la app en local | no disponible | No hay `package.json`, script de arranque ni servidor en el repo. La app son archivos estáticos; las pruebas la sirven con Playwright en `https://app.test/` |
+| Todas las pruebas | `cd tests && ./run_all.sh` | Termina con `ALL TESTS PASSED` y código 0, o con `SOME TESTS FAILED` |
+| Una sola prueba | `cd tests && python3 run2.py` | Cualquier `runNN.py` de `tests/`. Con `APP_DIR=<ruta>` se prueba la app desde otra carpeta |
+| Build | no disponible | La app no tiene paso de compilación |
+
+El workflow **Tests** solo se lanza al cambiar `index.html`, `sw.js`, `manifest.webmanifest`, `tests/**` o el propio workflow; un cambio solo de documentación no ejecuta las pruebas de navegador. Los comandos de precios de gasóleo del Mac están en la sección 7.
