@@ -1,0 +1,59 @@
+# BORRADOR DE PRUEBA - rama acdf-test, no fusionar sin autorizacion expresa del propietario
+# Version con disparador pull_request: los eventos pull_request usan el workflow de la propia PR, asi que funciona desde una rama de prueba sin tocar main.
+# Se dispara solo cuando el propietario pone la etiqueta "claude-review" en una PR (crear la etiqueta antes en el repo).
+#
+# Antes de activarlo:
+#  1. Crear el secreto ANTHROPIC_API_KEY en el repo (Settings > Secrets and variables > Actions). No pegues la clave en ningun chat.
+#  2. Poner un limite de gasto mensual bajo en la consola de Anthropic (por ejemplo 5 USD para la prueba).
+#  3. Instalar la app de GitHub de Claude en este repo (la accion la usa para comentar).
+#
+# Que hace: solo se dispara si el propietario anade la etiqueta "claude-review" a una PR cuya rama contenga este archivo.
+# Solo lee codigo y comenta; no hace commits, no fusiona, no publica.
+#
+# Sin verificar: la documentacion que he leido no confirma --max-budget-usd, asi que el tope se apoya en
+# --max-turns, timeout-minutes y el limite de gasto de la consola. Tampoco confirma si la accion necesita
+# "id-token: write" en este modo; si el primer intento falla por permisos, es lo primero que hay que probar.
+
+name: Claude review (manual, solo propietario)
+
+on:
+  pull_request:
+    types: [labeled]
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  review:
+    # Solo la etiqueta exacta, puesta por el propietario, en una PR del mismo repositorio (no de forks).
+    if: >-
+      github.event.label.name == 'claude-review' &&
+      github.event.sender.login == 'mm4gk7w497-wq' &&
+      github.event.sender.id == 359583312 &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      id-token: write   # ver nota "Sin verificar"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            Revisa esta pull request como revisor independiente. Solo lectura.
+            Comprueba que cada afirmacion de la documentacion (README) coincide con el codigo,
+            que los comandos de ejecucion y prueba funcionan tal como estan escritos,
+            que no se anuncian dependencias o requisitos que no existan, y busca errores de redaccion.
+            Para cada hallazgo indica archivo y linea, por que es un problema y como corregirlo.
+            Termina con: APROBAR o CORRECCIONES REQUERIDAS. No hagas commits ni cambios.
+          claude_args: |
+            --max-turns 8
+            --model claude-sonnet-5-5
+            --allowedTools Read,Grep,Glob,Bash(git diff:*),Bash(git log:*)
