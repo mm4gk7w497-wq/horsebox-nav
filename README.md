@@ -134,31 +134,32 @@ cd tests && ./run_all.sh
 ```
 
 ### Run individual tests
+Los tests de navegador están en el archivo `tests/run.py` y se ejecutan con Playwright:
 ```bash
-cd tests && python3 run1.py
+cd tests && python3 run.py
 ```
-(Ejecuta tests específicos como `run1.py`, `run2.py`, etc.)
 
-### Run tests with Python directly
-```bash
-cd tests && python3 -m pytest run1.py -v
-```
+Para ver los resultados esperados, revisa el archivo `tests/run_all.sh` que ejecuta todos los tests de forma secuencial.
 
 ### Start a local development server
 Since there is no build step, you can open `index.html` directly in a browser or serve it locally:
 
 ```bash
-cd .. && npx serve .
+# Using npx (if available) or node's built-in server:
+npx serve .
+# Or:
+python3 -m http.server
 ```
 
 O visita `index.html` directamente desde tu sistema de archivos (requiere habilitar servicios locales en el navegador para que funcionen los service workers).
 
 ### Mac fuel price sync setup (optional)
+Los scripts de sincronización de precios de combustible solo funcionan en macOS:
 ```bash
 # Install
 bash <(curl -fsSL https://raw.githubusercontent.com/mm4gk7w497-wq/horsebox-nav/main/tools/mac/install.sh)
 
-# Update prices
+# Update prices (ejecuta esta vez por día antes de usar el coche)
 /usr/bin/python3 ~/Library/Application\ Support/HorseboxFuel/fuel_mac.py
 
 # Uninstall
