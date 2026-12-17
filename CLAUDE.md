@@ -67,7 +67,7 @@ For each completed development task, report:
 - `sw.js` — service worker: offline app shell and saved "no-signal" map pieces. Bump `CACHE` when shell files change.
 - `manifest.webmanifest`, `icon-180.png`, `icon-512.png` — PWA files.
 - `tests/` — Playwright + Chrome browser tests with fake HERE / Fuel Finder replies. Run `cd tests && npm install leaflet@1.9.4 leaflet-rotate@0.6.2 && ./run_all.sh`. The **Tests** GitHub workflow runs them on every change to the app or tests; a FAIL line, crash, timeout or non-zero exit fails the run.
-- `tools/fuel_sync.py`, `tools/mac/` — diesel prices from gov.uk Fuel Finder, fetched from the owner's Mac (Fuel Finder blocks GitHub runners and browser apps) and published to the `fuel-data` branch. The GitHub "Fuel prices" schedule is paused for that reason.
+- `tools/fuel_sync.py`, `tools/windows/`, `tools/mac/` — diesel prices from gov.uk Fuel Finder, fetched from the owner's Windows PC or Mac (Fuel Finder blocks GitHub runners and browser apps) and published to the `fuel-data` branch. The GitHub "Fuel prices" schedule is paused for that reason.
 - `README.md` — user guide; keep it in step with behaviour.
 - Live app: https://mm4gk7w497-wq.github.io/horsebox-nav/ (GitHub Pages from `main`, so a push to `main` is a release).
 

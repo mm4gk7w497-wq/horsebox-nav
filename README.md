@@ -94,15 +94,26 @@ Re-routes while you're driving are always allowed. You can change the free amoun
    - **Save entrance at my location** at the lorry gate, so routes end there instead of the postal address.
    - Venue notes are read out as you arrive.
 
-## 7. Diesel prices (from your Mac)
-Prices come free from the government's **Fuel Finder** service. It refuses requests from GitHub's servers and from web apps on the phone, so a small job on your Mac downloads South West diesel prices every 2 hours while the Mac is on, and uploads them for the app.
+## 7. Diesel prices (from your Windows PC or Mac)
+Prices come free from the government's **Fuel Finder** service. It refuses requests from GitHub's servers and from web apps on the phone, so a small job on a computer at home downloads South West diesel prices every 2 hours while that computer is on, and uploads them for the app. Use the computer you switch on most; both can be set up, and the latest download wins.
 
-- **Set up once:** register at developer.fuel-finder.service.gov.uk, and make a GitHub fine-grained token for this repository with **Contents: Read and write**. Then run this in Terminal:
+You need, once: a Fuel Finder account (developer.fuel-finder.service.gov.uk) with its Client ID and Client Secret, and a GitHub fine-grained token for this repository with **Contents: Read and write**.
+
+**Windows PC**
+- **Set up once:** open PowerShell (no admin needed) and run
+  `irm https://raw.githubusercontent.com/mm4gk7w497-wq/horsebox-nav/main/tools/windows/install.ps1 | iex`
+  If Python is missing, it tells you the one command to install it. Your keys are saved encrypted for your Windows user (Windows DPAPI) in `%LOCALAPPDATA%\HorseboxFuel`, never in the repository. The task **Horsebox Nav fuel prices** runs every 2 hours and a few minutes after you sign in; a run missed while the PC was off starts when it's back.
+- **Update now:** `py "$env:LOCALAPPDATA\HorseboxFuel\fuel_win.py"` · **Log:** `%LOCALAPPDATA%\HorseboxFuel\fuel.log`
+- **New keys:** run the set-up command again. **Remove:** `irm https://raw.githubusercontent.com/mm4gk7w497-wq/horsebox-nav/main/tools/windows/uninstall.ps1 | iex`
+
+**Mac**
+- **Set up once:** run this in Terminal:
   `bash <(curl -fsSL https://raw.githubusercontent.com/mm4gk7w497-wq/horsebox-nav/main/tools/mac/install.sh)`
   Your keys are stored in the Mac's Keychain.
 - **Update now:** `/usr/bin/python3 ~/Library/Application\ Support/HorseboxFuel/fuel_mac.py`
 - **Remove:** `bash <(curl -fsSL https://raw.githubusercontent.com/mm4gk7w497-wq/horsebox-nav/main/tools/mac/uninstall.sh)`
-- **The Mac doesn't need to be on while you drive.** Open it for a few minutes the evening before a show.
+
+**The computer doesn't need to be on while you drive.** Switch it on for a few minutes the evening before a show.
 
 The GitHub "Fuel prices" job is kept, but its schedule is paused, because Fuel Finder blocks GitHub's servers.
 
@@ -113,7 +124,7 @@ The GitHub "Fuel prices" job is kept, but its schedule is paused, because Fuel F
 - The whole app is `index.html` (HTML, CSS and JavaScript), with `sw.js` for offline use and `manifest.webmanifest`. It's hosted as static files on GitHub Pages.
 - `tests/` holds browser tests (Playwright + Chrome) that use fake HERE and Fuel Finder replies. The **Tests** workflow runs them on every change. To run them locally:
   `cd tests && npm install leaflet@1.9.4 leaflet-rotate@0.6.2 && ./run_all.sh`
-- `tools/fuel_sync.py` is the Fuel Finder download. `tools/mac/` holds the Mac installer.
+- `tools/fuel_sync.py` is the Fuel Finder download. `tools/windows/` and `tools/mac/` hold the Windows and Mac installers.
 - Still to be checked by hand: a supervised road test covering
   - low bridges and weight limits
   - airplane mode
