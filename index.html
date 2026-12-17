@@ -64,6 +64,9 @@ input:focus{outline:2px solid var(--acc);outline-offset:0}
 .othersBtn{width:100%;min-height:44px;margin:4px 0 10px;border-radius:12px;border:1px dashed var(--line);background:transparent;color:var(--sub);font-size:14px}
 .mapctl button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(var(--g),.9);color:var(--txt);font-size:22px;display:flex;align-items:center;justify-content:center}
 .nbadge{position:absolute;top:4px;right:calc(50% - 22px);min-width:18px;height:18px;border-radius:9px;background:#E5484D;color:#fff;font-size:11px;line-height:18px;text-align:center;padding:0 4px;display:none}
+.rl{display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:74px;height:28px;white-space:nowrap;background:#D7263D;color:#fff;font-weight:800;font-size:14px;border:2px solid #fff;border-radius:9px;padding:3px 7px;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.rl.onCar{background:#fff;color:#B3141F;border-color:#D7263D}
+.pinV{background:#2F6FDE;color:#fff}
 .hz{width:26px;height:26px;border-radius:13px;background:var(--warnbg);border:2px solid #FFC966;color:var(--warn);font-weight:800;display:flex;align-items:center;justify-content:center;font-size:14px}
 .hz.b{background:#3A1D12;border-color:#FF7A45;color:var(--bad)}
 #truckCard{position:absolute;top:10px;left:10px;z-index:600;background:rgba(var(--g),.92);border:1.5px solid var(--line);border-radius:14px;padding:8px 10px;text-align:left;display:flex;align-items:center;gap:8px;max-width:calc(100% - 76px - var(--sr,0px))}
@@ -259,6 +262,7 @@ textarea{background:var(--in);border:1px solid var(--line);border-radius:10px;pa
     <div class="landonly" id="sumBar"></div>
     <button id="pTraffic" class="lb" style="position:absolute;top:8px;right:8px;z-index:600;min-height:36px;background:rgba(var(--g),.92);border:1.5px solid #3A4352;display:flex;align-items:center;gap:8px"><span id="pTrafTxt">Traffic</span><i id="pTrafDot" style="width:10px;height:10px;border-radius:5px;background:#5B6573;display:block"></i></button>
     <button id="pMeBtn" aria-label="Centre the map on me" style="position:absolute;bottom:22px;right:8px;z-index:600;width:44px;height:44px;border-radius:22px;border:1px solid var(--line);background:rgba(var(--g),.88);display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button></div>
+  <div id="viaBar" class="small" style="margin-top:8px;display:none"></div>
   <div id="routes" style="margin-top:12px"></div>
   <div id="fuelBox" class="card" style="margin-top:10px;display:none"></div>
   <div id="readyBox" class="card" style="display:none;margin-top:10px"></div>
@@ -631,7 +635,8 @@ async function getRoutes(from,to,dep,alts,pr,via,stop){
   const mid='&return=polyline,summary,actions,instructions&spans=names,routeNumbers,speedLimit&lang=en-GB&units=imperial'+altQ+'&'+truckParams(true,pr).join('&');
   const lite='&return=polyline,summary,actions,instructions&lang=en-GB'+altQ+'&'+truckParams(false,pr).join('&');
   // 400: try simpler answers; if even the simplest is refused, try once without the direction of travel. Avoid areas and truck details always stay.
-  const fetchJ=async(b,aq)=>{let j;for(const q of[fullSA,full,mid,lite]){try{j=await hereFetch(b+depQ+(aq==null?q:q.replace(altQ,aq)));break;}catch(e){if(e.status!==400)throw e;if(q===lite){const nb=b.replace(/;course=\d+/,'');if(nb!==b)return fetchJ(nb,aq);throw e;}}}return j;};
+  const fullN=fullSA.replace('streetAttributes&','streetAttributes,notices&'),tiers=N?[fullSA,full,mid,lite]:[fullN,fullSA,full,mid,lite];
+  const fetchJ=async(b,aq)=>{let j;for(const q of tiers){try{j=await hereFetch(b+depQ+(aq==null?q:q.replace(altQ,aq)));break;}catch(e){if(e.status!==400)throw e;if(q===lite){const nb=b.replace(/;course=\d+/,'');if(nb!==b)return fetchJ(nb,aq);throw e;}}}return j;};
   const wantShort=sm&&!N&&!stop; // recommended: also ask for the shortest lorry route and compare all of them
   const [j,js]=await Promise.all([fetchJ(base),wantShort?fetchJ(base.replace('routingMode=fast','routingMode=short'),'').catch(()=>null):null]);
   if(js&&js.routes)j.routes=(j.routes||[]).concat(js.routes.map(x=>Object.assign(x,{_short:true})));
@@ -748,8 +753,12 @@ async function carViolations(coords){
   const step=Math.ceil(coords.length/900),trace=coords.filter((_,i)=>i%step===0).map(c=>({lat:c[0],lng:c[1]}));
   const last=coords[coords.length-1];trace.push({lat:last[0],lng:last[1]});
   if(overFree('truck'))return[];countUse('truck');
-  const r=await fetch('https://router.hereapi.com/v8/import?transportMode=truck&return=summary&'+truckParams(false).join('&')+'&apiKey='+encodeURIComponent(S.apiKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({trace})});
-  if(!r.ok)return[];const j=await r.json();const out=new Set();
+  const u=q=>'https://router.hereapi.com/v8/import?transportMode=truck&return='+q+'&'+truckParams(false).join('&')+'&apiKey='+encodeURIComponent(S.apiKey);
+  const post=q=>fetch(u(q),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({trace})});
+  let r=await post('polyline,summary&spans=notices');if(r.status===400){countUse('truck');r=await post('summary');}
+  if(!r.ok)return[];const j=await r.json();const out=new Set(),pts=[];
+  try{for(const rt of(j.routes||[]))for(const sec of(rt.sections||[])){if(!sec.polyline)continue;const pl=fpDecode(sec.polyline),seen={};
+    for(const sp of(sec.spans||[]))for(const k of(sp.notices||[])){const n=(sec.notices||[])[k];if(!n||seen[k]||!/violated/i.test(n.code||''))continue;seen[k]=1;pts.push({p:pl[Math.min(sp.offset||0,pl.length-1)],label:restrLabel(n)});}}}catch(e){}
   const w=v=>{v=typeof v==='object'&&v?v.value:v;return v?(v/1000).toFixed(1).replace(/\.0$/,'')+' t':null;},m=v=>v?(v/100).toFixed(2).replace(/0$/,'')+' m':null;
   for(const rt of(j.routes||[]))for(const sec of(rt.sections||[]))for(const n of(sec.notices||[])){
     if(!/violated/i.test(n.code||''))continue;let added=false;
@@ -762,7 +771,7 @@ async function carViolations(coords){
     }
     if(!added){if(/difficultturn/i.test(n.code))out.add('turns too tight for a lorry');else if(/vehicle/i.test(n.code))out.add('a lorry restriction');}
   }
-  return [...out].slice(0,4);
+  return Object.assign([...out].slice(0,4),{pts:pts.slice(0,6)});
 }
 function savePlan(){try{const r=routes[selIdx];if(!r)return;S.plan={at:r.calcAt||Date.now(),r:JSON.parse(JSON.stringify(r,(k,v)=>k==='said'?undefined:v)),to:routes.to,from:routes.from,comp:routes.comp||null,avoids:routes.avoids||null,stop:fuelStop||null};save();}catch(e){}}
 function restorePlan(){
@@ -777,8 +786,13 @@ function useSavedPlan(p){
     drawRoutes();['startBtn','simBtn','clearBtn'].forEach(id=>$(id).style.display='flex');
     const n=$('savedNote');n.textContent='Using the saved route from '+fmtClock(new Date(p.at))+'. Traffic and restrictions may be out of date.';n.style.display='block';}catch(e){}
 }
+// short label for a HERE restriction notice: "3.0 m height limit", "7.5 t weight limit"
+function restrLabel(n){const w=v=>{v=typeof v==='object'&&v?v.value:v;return v?(v/1000).toFixed(1).replace(/\.0$/,'')+' t':null;},m=v=>v?(v/100).toFixed(2).replace(/0$/,'')+' m':null;
+  for(const d of(n.details||[])){if(d.maxHeight)return m(d.maxHeight)+' height limit';if(d.maxWidth)return m(d.maxWidth)+' width limit';if(d.maxLength)return m(d.maxLength)+' length limit';
+    const g=w(d.maxGrossWeight)||w(d.maxWeight)||w(d.maxCurrentWeight);if(g)return g+' weight limit';if(d.maxWeightPerAxle)return w(d.maxWeightPerAxle)+' axle-weight limit';}
+  return n.title||'Lorry restriction';}
 function parseRoute(r){
-  let coords=[],actions=[],spans=[],notices=[],dur=0,len=0,incs=[];
+  let coords=[],actions=[],spans=[],notices=[],dur=0,len=0,incs=[],viol=[];
   for(const sec of r.sections){
     const pts=fpDecode(sec.polyline),off=coords.length?coords.length-1:0;
     coords=coords.length?coords.concat(pts.slice(1)):pts;
@@ -788,13 +802,16 @@ function parseRoute(r){
     for(const a of(sec.actions||[]))actions.push(Object.assign({},a,{offset:(a.offset||0)+off}));
     for(const s of(sec.spans||[]))spans.push(Object.assign({},s,{offset:(s.offset||0)+off}));
     for(const n of(sec.notices||[]))notices.push(n);
+    // where HERE says a lorry restriction is broken (spans=notices), so it can be shown on the map
+    const seen={};for(const sp of(sec.spans||[]))for(const k of(sp.notices||[])){const n=(sec.notices||[])[k];if(!n||seen[k]||n.severity!=='critical')continue;seen[k]=1;viol.push({offset:(sp.offset||0)+off,label:restrLabel(n)});}
     dur+=sec.summary.duration;len+=sec.summary.length;
   }
   const cum=[0];for(let i=1;i<coords.length;i++)cum.push(cum[i-1]+hav(coords[i-1],coords[i]));
   const scale=cum[cum.length-1]?len/cum[cum.length-1]:1;
   actions.forEach(a=>{a.at=cum[Math.min(a.offset,cum.length-1)];a.said={};});
   incs.forEach(x=>{x.at=x.offset!=null?cum[Math.min(x.offset,cum.length-1)]:null;});
-  const out={coords,cum,total:cum[cum.length-1],len,dur,actions,spans,notices,scale,incidents:incs};out.comfort=comfortOf(out);return out;
+  viol.forEach(v=>{v.p=coords[Math.min(v.offset,coords.length-1)];});
+  const out={coords,cum,total:cum[cum.length-1],len,dur,actions,spans,notices,scale,incidents:incs,viol};out.comfort=comfortOf(out);return out;
 }
 /* Comfort for horses: fewer turns, roundabouts, slow-downs and sharp bends = less braking, cornering and stopping. */
 function comfortOf(r){
@@ -843,10 +860,26 @@ function swapTiles(map,old){map.removeLayer(old);const n=tileLayer(map===dmap);n
 let pmap,dmap,pLayers=[],dRoute,dMe;
 function initPmap(){
   if(pmap)return;
-  pmap=L.map('pmap',{zoomControl:false,attributionControl:true,rotate:false,rotateControl:false}).setView(here||[50.62,-3.41],here?14:11);
+  pmap=L.map('pmap',{zoomControl:false,attributionControl:true,rotate:false,rotateControl:false,tapHold:true}).setView(here||[50.62,-3.41],here?14:11);
+  pmap.on('contextmenu',e=>addVia(e.latlng));
   pmap._hbTiles=tileLayer().addTo(pmap);syncTraffic(pmap);
   startPlanGps();
 }
+/* ---------- via points: long-press the planning map to make the route go your way ---------- */
+let planVia=[],viaMk=[];
+function drawVia(){if(!pmap)return;viaMk.forEach(m=>pmap.removeLayer(m));
+  viaMk=planVia.map((v,i)=>L.marker([v.lat,v.lng],{icon:L.divIcon({className:'',html:'<div class="pin pinV">'+(i+1)+'</div>',iconSize:[30,30],iconAnchor:[15,15]}),title:'Via point '+(i+1)+'. Tap to remove.',zIndexOffset:950}).addTo(pmap)
+    .on('click',()=>{if(confirm('Remove via point '+(i+1)+'?')){planVia.splice(i,1);drawVia();if(toSel)planRoute(true);}}));
+  renderViaBar();}
+function renderViaBar(){const b=$('viaBar');if(!b)return;const has=routes&&routes.length;
+  if(planVia.length){b.style.display='block';b.innerHTML='<span style="color:#7FB0FF;font-weight:700">Going your way: via '+planVia.length+' point'+(planVia.length>1?'s':'')+'</span> </span><div class="chips" style="margin-top:6px">'+planVia.map((v,i)=>'<button class="lb viaRm" data-i="'+i+'" style="min-height:44px" aria-label="Remove via point '+(i+1)+'">✕ '+(i+1)+'</button>').join('')+'<button class="lb" id="viaClear" style="min-height:44px">Clear all</button></div>';
+    b.querySelectorAll('.viaRm').forEach(x=>x.onclick=()=>{planVia.splice(+x.dataset.i,1);drawVia();if(toSel)planRoute(true);});
+    $('viaClear').onclick=()=>{planVia=[];drawVia();if(toSel)planRoute(true);};}
+  else if(has&&!N){b.style.display='block';b.innerHTML='<span class="mut">Not the way you\'d go? Long-press the map on the road you want, and the route goes through it.</span>';}
+  else b.style.display='none';}
+function addVia(ll){if(N)return;if(!toSel){toast('Choose where you\'re going first, then long-press the map on the road you want to use.',4500);return;}
+  if(planVia.length>=3){toast('Up to 3 via points. Remove one with the ✕ buttons under the map.',3500);return;}
+  planVia.push({lat:+ll.lat.toFixed(5),lng:+ll.lng.toFixed(5)});planVia.to=toSel;drawVia();planRoute(true);}
 /* ---------- my position on the planning map ---------- */
 let pMe=null,pWatch=null,pCentred=false;
 function showMe(p,centre){
@@ -958,7 +991,7 @@ function renderFavs(){
   $('addShowChip').onclick=()=>{show('shows');$('newCompBtn').onclick();};
 }
 function addRecent(t){if(!t||t.venueId||t.name==='Home'||t.name==='My location')return;S.recents=[{name:t.name,lat:t.lat,lng:t.lng}].concat((S.recents||[]).filter(r=>r.name!==t.name)).slice(0,5);save();renderFavs();}
-async function planRoute(){
+async function planRoute(viaOnly){
   const gen=++planGen,live=()=>{if(gen!==planGen)throw new Error(STALE);};planRunning++;
   $('planErr').textContent='';$('routes').innerHTML='';$('startBtn').style.display=$('simBtn').style.display=$('favBtn').style.display=$('clearBtn').style.display=$('remBtn').style.display='none';
   const btn=$('routeBtn');btn.disabled=true;btn.textContent='Finding route…';
@@ -966,7 +999,10 @@ async function planRoute(){
     if(!toSel)throw new Error('Pick a destination from the list.');
     if(!truckReady())throw new Error('Enter your horsebox height, width and length on the Truck tab first.');
     if(isLand()){renderTrip();const pb=loadProblem(S.truck.cur);if(pb)throw new Error(pb);S.truck.confirmedAt=Date.now();save();}
+    else if(viaOnly===true&&S.truck.confirmedAt&&Date.now()-S.truck.confirmedAt<3600e3){/* via point changed: same load, no need to ask again */}
     else if(!await confirmLoad(toSel.name)){planRunning--;if(!planRunning){btn.disabled=false;btn.textContent='Find lorry route';}return;}
+    else{S.truck.confirmedAt=Date.now();save();}
+    if(planVia.length&&planVia.to!==toSel){planVia=[];drawVia();}
     live();const want={to:toSel,from:fromSel,dv:$('depIn').value,mode:timeMode,rmode:S.prefs.rmode};
     let from;
     if(fromSel)from=[fromSel.lat,fromSel.lng];
@@ -980,17 +1016,22 @@ async function planRoute(){
       let leave=new Date(arriveBy-first.dur*1000);
       if(leave<new Date()){late=true;dep=null;}else dep=leave.toISOString();
     }
-    const [rs,cs]=await Promise.all([getRoutes(from,[toSel.lat,toSel.lng],dep,true,null,null,fuelStop),carSummary(from,[toSel.lat,toSel.lng])]);live();
+    const vp=planVia.length?planVia.map(v=>[v.lat,v.lng]):null;
+    const [rs,cs,vr]=await Promise.all([getRoutes(from,[toSel.lat,toSel.lng],dep,true,null,null,fuelStop),carSummary(from,[toSel.lat,toSel.lng]),
+      vp?getRoutes(from,[toSel.lat,toSel.lng],dep,false,null,vp,fuelStop).catch(e=>({err:e})):null]);live();
     let all=rs,umsg='';
-    const us=fuelStop?null:await usualFor(from,toSel,dep,rs.find(r=>!r.critical)||rs[0]);live();
+    const us=fuelStop||vp?null:await usualFor(from,toSel,dep,rs.find(r=>!r.critical)||rs[0]);live();
     if(want.to!==toSel||want.from!==fromSel||want.dv!==$('depIn').value||want.mode!==timeMode||want.rmode!==S.prefs.rmode)throw new Error(STALE);
     if(us&&!us.skip){if(us.r&&!us.why)all=[us.r].concat(rs);else{if(us.r)all=rs.concat(us.r);umsg='Your usual route isn\'t the best choice today: '+us.why+'. Showing the best lorry route now.';}}
     else if(us&&us.skip)umsg='You have a usual route for this venue, but '+us.why+', so it isn\'t used.';
+    if(vr){if(vr.err)umsg='No lorry route through your via points: '+vr.err.message+' Showing the best lorry route instead.';
+      else{const m=vr[0];m.usual=false;m.mine=true;all=[m].concat(rs);
+        if(m.critical)umsg='Your way has a restriction for your lorry'+((m.viol||[]).length?': '+m.viol.map(v=>v.label).join(', ')+' (red mark on the map)':'')+'. It can only be used as a test drive. Move or clear the via points.';}}
     const b0=rs.find(r=>!r.critical)||rs[0];
     showOthers=false;routes=all;routes.base=fuelStop?null:{dur:b0.dur,len:b0.len};routes.usualMsg=umsg;carSum=cs;selIdx=0;routes.from=from;routes.to=toSel;routes.dep=dep;routes.arriveBy=arriveBy;routes.late=late;routes.comp=compTarget;addRecent(toSel);
     S.last={from:fromSel,to:toSel};save();
     drawRoutes();$('savedNote').style.display='none';
-    if(cs&&cs.coords&&(rs[0].dur-cs.d>60||Math.abs(rs[0].len-cs.l)>cs.l*0.03)){const myRoutes=routes;carViolations(cs.coords).then(a=>{if(routes===myRoutes&&a.length){routes.avoids=a;drawRoutes(true);}}).catch(()=>{});}
+    if(cs&&cs.coords&&(rs[0].dur-cs.d>60||Math.abs(rs[0].len-cs.l)>cs.l*0.03)){const myRoutes=routes;carViolations(cs.coords).then(a=>{if(routes===myRoutes&&a.length){routes.avoids=a;routes.avoidPts=a.pts||[];drawRoutes(true);}}).catch(()=>{});}
   }catch(e){if(e.message===STALE){if(planRunning===1)$('planErr').textContent='Trip changed while the route was being worked out. Tap Find lorry route again.';}else if(gen===planGen)$('planErr').textContent=e.message;}
   planRunning--;if(!planRunning){btn.disabled=false;btn.textContent='Find lorry route';}
 }
@@ -1022,6 +1063,11 @@ function drawRoutes(noFit){
   pLayers.push(L.marker(s.coords[s.coords.length-1],{icon:L.divIcon({className:'',html:'<div class="pin pinB">B</div>',iconSize:[30,30],iconAnchor:[15,15]}),title:'Destination'}).addTo(pmap));
   pmap.invalidateSize();if(!noFit){fitRoute(s);setTimeout(()=>{if(routes[selIdx]===s)fitRoute(s);},80);}
   savePlan();updateReady();$('v-plan').classList.add('hasRoute');document.documentElement.classList.add('hasroute');
+  // where the restrictions are: on this route (red) and on the car route it avoids (grey outline)
+  const short=t=>/height/.test(t)?'↕ '+t.split(' ')[0]+' m':/width/.test(t)?'↔ '+t.split(' ')[0]+' m':/length/.test(t)?'⟷ '+t.split(' ')[0]+' m':/weight/.test(t)?t.split(' ').slice(0,2).join(' '):'⚠';
+  const rmk=(p,t,cls)=>pLayers.push(L.marker(p,{icon:L.divIcon({className:'',html:'<div class="rl'+cls+'">'+esc(short(t))+'</div>',iconSize:[74,28],iconAnchor:[37,32]}),title:t,zIndexOffset:900}).addTo(pmap).bindPopup(esc(t)+(cls?' on the car route. Your lorry route keeps clear of it.':' on this route. It can only be a test drive.')));
+  (s.viol||[]).forEach(v=>v.p&&rmk(v.p,v.label,''));(routes.avoidPts||[]).forEach(v=>v.p&&rmk(v.p,v.label,' onCar'));
+  drawVia();
   (s.incidents||[]).forEach(x=>{if(x.offset==null)return;const c=s.coords[Math.min(x.offset,s.coords.length-1)];
     pLayers.push(L.marker(c,{icon:L.divIcon({className:'',html:'<div class="hz'+(x.closed||x.crit==='critical'?' b':'')+'">!</div>',iconSize:[26,26],iconAnchor:[13,13]}),title:x.label}).addTo(pmap).bindPopup(esc(x.label)+(x.text?'<br>'+esc(x.text):'')));});
   setTimeout(renderSum,0);renderFuel();renderOffline();renderReady();
@@ -1032,7 +1078,7 @@ function drawRoutes(noFit){
   const timeLine=r=>{if(routes.arriveBy&&!routes.late){const lv=new Date(routes.arriveBy-r.dur*1000);return '<span style="color:var(--acc);font-weight:700">leave '+fmtClock(lv)+'</span> <span class="mut">· arrive by '+fmtClock(routes.arriveBy)+'</span>';}
     return '<span class="mut">'+(routes.dep?'leave '+fmtClock(base)+' · ':'')+'arrive '+fmtClock(new Date(base.getTime()+r.dur*1000))+'</span>';};
   let h=(routes.usualMsg?'<div class="card small" style="margin-bottom:10px;border-color:#C99A3A;color:var(--warn)">'+esc(routes.usualMsg)+'</div>':'')+(routes.late?'<div class="card small" style="margin-bottom:10px;border-color:#8a3b1e;color:#FFD2BC">To arrive by '+fmtClock(routes.arriveBy)+' you would already need to have left. If you go now, you arrive about '+fmtClock(new Date(Date.now()+routes[0].dur*1000))+'.</div>':'')+routes.map((r,i)=>{if(!showOthers&&i!==selIdx)return'';const crit=r.notices.some(n=>n.severity==='critical');
-    return'<button class="rt'+(i===selIdx?' sel':'')+'" data-i="'+i+'"><div class="row"><span class="small" style="font-weight:700;letter-spacing:1px;color:'+(crit?'var(--bad)':'var(--acc)')+'">'+(crit?'RESTRICTION · TEST DRIVE ONLY':r.usual?'YOUR USUAL ROUTE':i===0?'★ RECOMMENDED':'OTHER ROUTE'+(r.fastest?' · FASTEST':r.shortest?' · SHORTEST':''))+'</span><span class="small mut">'+fmtDist(r.len)+'</span></div>'
+    return'<button class="rt'+(i===selIdx?' sel':'')+'" data-i="'+i+'"><div class="row"><span class="small" style="font-weight:700;letter-spacing:1px;color:'+(crit?'var(--bad)':'var(--acc)')+'">'+(crit?(r.mine?'YOUR WAY · RESTRICTION · TEST DRIVE ONLY':'RESTRICTION · TEST DRIVE ONLY'):r.mine?'YOUR WAY · VIA '+planVia.length+(planVia.length>1?' POINTS':' POINT'):r.usual?'YOUR USUAL ROUTE':i===0?'★ RECOMMENDED':'OTHER ROUTE'+(r.fastest?' · FASTEST':r.shortest?' · SHORTEST':''))+'</span><span class="small mut">'+fmtDist(r.len)+'</span></div>'
     +'<div class="row" style="justify-content:flex-start;gap:8px;align-items:baseline;margin-top:4px"><span class="big">'+fmtDur(r.dur)+'</span>'+timeLine(r)+'</div>'+(r.comfort?'<div class="small" style="color:var(--sub);margin-top:4px">'+comfortBadge(r.comfort)+(i===0&&r.smooth?'<b style="color:var(--ok)">'+(r.extraMin>0?'+'+r.extraMin+' min for a smoother ride':r.fastest?'Smoothest and fastest':'Smoothest')+'</b> · ':'')+esc(comfortTxt(r.comfort))+'</div>':'')+'<div class="chips">'+noticeChips(r)+'</div></button>';}).join('')+(routes.length>1?'<button class="othersBtn" id="othersBtn">'+(showOthers?'Hide other routes':'Show '+(routes.length-1)+' other route'+(routes.length>2?'s':''))+'</button>':'');
   if(carSum){const d=Math.round((s.dur-carSum.d)/60);h+='<div class="card small" style="margin-bottom:10px"><div class="row"><b style="color:var(--sub)">Car route · '+fmtDur(carSum.d)+'</b><span style="color:#FF8F66;font-weight:700;font-size:12px">'+(routes.avoids&&routes.avoids.length?'NOT SAFE FOR YOUR LORRY':'NOT CHECKED FOR LORRIES')+'</span></div><div class="mut" style="margin-top:4px">'+(routes.avoids&&routes.avoids.length?'It has: '+esc(routes.avoids.join(' · '))+'. ':'')+(d>1?'The lorry route is '+d+' min longer to keep clear of restrictions on the car route.':'The lorry route takes about the same time as the car route.')+'</div></div>';}
   const inc=(s.incidents||[]).slice().sort((a,b)=>(a.at??1e9)-(b.at??1e9));

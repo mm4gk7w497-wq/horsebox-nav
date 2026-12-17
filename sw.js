@@ -2,7 +2,7 @@
 // The app page is fetched fresh whenever there is signal (so updates arrive straight away),
 // and served from the phone when there is no signal. Icons and the map library are kept on the phone.
 // Map pieces saved with "Download map for no signal" are served when the network can't be reached.
-const CACHE = 'hbnav-v8';
+const CACHE = 'hbnav-v9';
 const TRIP = 'hbnav-trip'; // prefix: each download is its own store, e.g. hbnav-trip-1764320000000
 const MAX_AGE = 7 * 864e5;
 const LOCAL = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-512.png'];
