@@ -31,10 +31,12 @@ Re-routes while you're driving are always allowed. You can change the free amoun
 - **Speed limiter** (default 56 mph). It caps route speeds so arrival times are realistic.
 - **My horses:** name and weight for each horse. When you plan a trip, you tick who is travelling and the weight is worked out.
 - **Day or night look:** Auto (changes at sunrise and sunset), Day or Night.
+- **Voice:** pick the voice you hear best in the cab and the speed (Slower, Normal, Faster); **▶ Test voice** plays a sample. For clearer voices, download an Enhanced or Premium English voice on the iPhone (Settings → Accessibility → Spoken Content → Voices) and reopen the app; some downloaded voices may not appear in web apps.
+- **Avoid “difficult” turns** is off by default. It is HERE's own estimate from the angle of a junction, often wrong on country roads (it sent a 12 t box round a loop near home to avoid an ordinary junction), and HERE is retiring it. Height, width, length, weight and axles are always checked whatever you choose. If HERE stops accepting it, the app plans without it.
 - **Fuel log:** add each fill-up (date, litres, price per litre or total, and optionally the odometer reading and where you filled up). It shows what you spent, litres and average price for this month, the last 3 months, this year or all time. If you add the odometer and tick **Filled to full** each time, it also shows miles per gallon and fuel cost per mile. After a fuel stop on a route, the station and price are filled in for you. **Export fuel log (CSV)** saves it for a spreadsheet.
 
 ## 4. Planning a trip (Plan tab)
-1. Type a venue or postcode, or tap a saved venue.
+1. Type a venue or postcode, or tap a saved venue. If a place doesn't come up, tap **🔍 Search more places** (HERE places and OpenStreetMap, searched once when you tap). You can also paste coordinates or a Google Maps link (for example after long-pressing the place in Google Maps and copying the numbers), or, with no destination set, long-press our map to drop a pin there. Check a pin is on the right entrance before you go.
 2. Optionally set **Leave at** or **Arrive by**.
 3. The app compares the fastest routes and the shortest route, and shows one **★ Recommended** route: the one with the fewest turns, roundabouts, slow-downs and sharp bends, as long as it is no more than 15% slower than the fastest.
    - Tap **Show other routes** to see the alternatives (marked Fastest or Shortest).

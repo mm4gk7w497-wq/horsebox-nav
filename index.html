@@ -123,6 +123,7 @@ html.land .sheet{right:auto;width:340px;border-radius:0 24px 0 0;padding-left:ca
 #readyBar.on{display:flex}
 .tabs svg{width:24px;height:24px}
 .sug{margin-top:4px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
+.sug button.more{color:var(--acc)}
 .sug button{display:block;width:100%;text-align:left;background:none;border:none;border-bottom:1px solid var(--line2);padding:11px 12px;font-size:15px}
 .sug button:last-child{border-bottom:none}
 .sug small{display:block;color:var(--mut);font-size:12px;margin-top:2px}
@@ -348,6 +349,13 @@ textarea{background:var(--in);border:1px solid var(--line);border-radius:10px;pa
 
   <div class="lbl">Voice and reminders</div>
   <div id="prefs2"></div>
+  <div class="lbl">Voice</div>
+  <div class="field"><label for="voiceSel">Spoken directions voice</label><select id="voiceSel" style="width:100%;min-height:46px"></select></div>
+  <div class="grid2" style="margin-top:10px">
+    <div class="field" style="margin:0"><label for="voiceRate">Speed</label><select id="voiceRate" style="width:100%;min-height:46px"><option value="0.85">Slower</option><option value="1">Normal</option><option value="1.1">Faster</option></select></div>
+    <button class="btn sec" id="voiceTest" style="align-self:end">▶ Test voice</button>
+  </div>
+  <div class="hint">Pick the voice you hear best in the cab. For clearer voices, download one on the iPhone: Settings → Accessibility → Spoken Content → Voices → English → choose an “Enhanced” or “Premium” voice. Then close and reopen Horsebox Nav. Some downloaded voices may not appear in web apps.</div>
   <div class="field" style="margin-top:10px"><label for="welH">Welfare stop reminder every (hours, 0 = off)</label><input id="welH" type="number" step="0.5" inputmode="decimal"></div>
 
   <div class="lbl">Map and routing service</div>
@@ -467,7 +475,7 @@ const KEY='hbnav.v1';
 const DEF={apiKey:'',mapStyle:'here',
   truck:{h:null,w:null,l:null,axles:2,gross:12000,cur:12000,horses:0,empty:null,horseKg:550,extras:300,limiter:56},
   horses:[],
-  prefs:{theme:'auto',turns:true,uturns:true,dirt:true,ferry:true,tunnel:false,motorway:false,voice:true,smooth:true,traffic:true,headUp:true},
+  prefs:{theme:'auto',turns:false,uturns:true,dirt:true,ferry:true,tunnel:false,motorway:false,voice:true,smooth:true,traffic:true,headUp:true},
   welfareH:3,favs:[],feed:[],last:null,venues:[],comps:[],home:null};
 let S;
 try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem(KEY)||'{}'));S.truck=Object.assign({},DEF.truck,S.truck);S.prefs=Object.assign({},DEF.prefs,S.prefs);}catch(e){S=JSON.parse(JSON.stringify(DEF));}
@@ -510,7 +518,7 @@ function fpDecode(str){
 const USVC=[['truck','Truck routing',5000],['car','Car routing',30000],['traffic','Traffic (incidents + traffic map)',5000],['search','Place search',5000],['tiles','HERE map tiles',30000]];
 function usageNow(){const m=new Date().toISOString().slice(0,7);let u=S.usage;if(!u||u.month!==m){if(u&&u.month)S.usageHist=[{month:u.month,c:u.c}].concat(S.usageHist||[]).slice(0,3);u=S.usage={month:m,c:{},warned:{}};}return u;}
 function usageLimit(k){const o=(S.usageLimits||{})[k];return o>0?o:USVC.find(x=>x[0]===k)[2];}
-function svcOf(url){if(url.includes('router.hereapi.com'))return url.includes('transportMode=car')?'car':'truck';if(url.includes('autosuggest'))return 'search';if(url.includes('traffic'))return 'traffic';if(url.includes('maps.hereapi.com'))return 'tiles';return null;}
+function svcOf(url){if(url.includes('router.hereapi.com'))return url.includes('transportMode=car')?'car':'truck';if(url.includes('autosuggest')||url.includes('discover.search'))return 'search';if(url.includes('traffic'))return 'traffic';if(url.includes('maps.hereapi.com'))return 'tiles';return null;}
 function overFree(k){return S.prefs.keepFree!==false&&(usageNow().c[k]||0)>=usageLimit(k);}
 let usageSaveT=null;
 function countUse(k,n){if(!k)return;const u=usageNow();u.c[k]=(u.c[k]||0)+(n||1);const used=u.c[k],lim=usageLimit(k);
@@ -538,7 +546,21 @@ async function hereFetch(url,signal){
   return r.json();
 }
 let sugCache={};try{sugCache=JSON.parse(localStorage.getItem('hbnav.sug')||'{}');}catch(e){}
+// coordinates typed or pasted, or a Google Maps link ("…/@50.87,-2.88,17z…", "!3d50.87!4d-2.88", "q=50.87,-2.88")
+function parseCoords(q){const t=String(q||'').trim();let m=t.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/)||t.match(/[?&](?:q|ll|query|destination)=(-?\d+(?:\.\d+)?)(?:,|%2C)\s*(-?\d+(?:\.\d+)?)/)||t.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/)||t.match(/^\(?\s*(-?\d{1,2}\.\d+)\s*[, ]\s*(-?\d{1,3}\.\d+)\s*\)?$/);
+  if(!m)return null;const lat=+m[1],lng=+m[2];if(!(Math.abs(lat)<=90&&Math.abs(lng)<=180))return null;return{lat,lng};}
+function pinItem(c,name){return{name:name||('Pin '+c.lat.toFixed(5)+', '+c.lng.toFixed(5)),sub:'Exact point · check it on the map',lat:+c.lat.toFixed(6),lng:+c.lng.toFixed(6)};}
+// "Search more places": HERE's place search plus OpenStreetMap, on request only (not while typing)
+async function searchMore(q,at){const out=[],seen=(n,p)=>out.some(o=>o.name.toLowerCase()===n.toLowerCase()&&hav([o.lat,o.lng],p)<300);
+  const jobs=[];
+  if(S.apiKey&&!overFree('search'))jobs.push(hereFetch('https://discover.search.hereapi.com/v1/discover?q='+encodeURIComponent(q)+'&at='+at[0]+','+at[1]+'&in=countryCode:GBR&limit=6&lang=en-GB&apiKey='+encodeURIComponent(S.apiKey))
+    .then(j=>(j.items||[]).filter(i=>i.position).forEach(i=>{const p=[i.position.lat,i.position.lng];if(!seen(i.title,p))out.push({name:i.title,sub:((i.address&&i.address.label)||'')+' · HERE places',lat:p[0],lng:p[1]});})).catch(()=>{}));
+  const ctl=window.AbortController?new AbortController():null;const tm=setTimeout(()=>ctl&&ctl.abort(),8000);
+  jobs.push(fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=gb&limit=6&q='+encodeURIComponent(q),{signal:ctl&&ctl.signal,headers:{'Accept-Language':'en-GB'}})
+    .then(r=>r.ok?r.json():[]).then(a=>(a||[]).forEach(i=>{const p=[+i.lat,+i.lon],n=i.name||String(i.display_name||'').split(',')[0];if(n&&isFinite(p[0])&&!seen(n,p))out.push({name:n,sub:String(i.display_name||'').split(',').slice(1,4).join(',').trim()+' · OpenStreetMap',lat:p[0],lng:p[1]});})).catch(()=>{}).finally(()=>clearTimeout(tm)));
+  await Promise.all(jobs);return out;}
 async function suggest(q,at,signal){
+  const pc=parseCoords(q);if(pc)return[pinItem(pc)];
   if(!S.apiKey)throw new Error('Add your HERE API key on the Truck tab first.');
   const key=q.toLowerCase();
   const u='https://autosuggest.search.hereapi.com/v1/autosuggest?q='+encodeURIComponent(q)+'&at='+at[0]+','+at[1]+'&in=countryCode:GBR&limit=6&lang=en-GB&apiKey='+encodeURIComponent(S.apiKey);
@@ -645,7 +667,9 @@ async function getRoutes(from,to,dep,alts,pr,via,stop){
   const lite='&return=polyline,summary,actions,instructions&lang=en-GB'+altQ+'&'+truckParams(false,pr).join('&');
   // 400: try simpler answers; if even the simplest is refused, try once without the direction of travel. Avoid areas and truck details always stay.
   const fullN=fullSA.replace('streetAttributes&','streetAttributes,notices&'),tiers=N?[fullSA,full,mid,lite]:[fullN,fullSA,full,mid,lite];
-  const fetchJ=async(b,aq)=>{let j;for(const q of tiers){try{j=await hereFetch(b+depQ+(aq==null?q:q.replace(altQ,aq)));break;}catch(e){if(e.status!==400)throw e;if(q===lite){const nb=b.replace(/;course=\d+/,'');if(nb!==b)return fetchJ(nb,aq);throw e;}}}return j;};
+  // HERE is retiring avoid[features]=difficultTurns: if even the simplest request is refused, try once without it
+  let dropDT=false;const noDT=q=>dropDT?q.replace(/(avoid\[features\]=)([^&]*)/,(m,a,v)=>{const r=v.split(',').filter(x=>x!=='difficultTurns').join(',');return r?a+r:'';}).replace(/&&+/g,'&').replace(/&$/,''):q;
+  const fetchJ=async(b,aq)=>{let j;for(const q0 of tiers){const q=noDT(q0);try{j=await hereFetch(b+depQ+(aq==null?q:q.replace(altQ,aq)));break;}catch(e){if(e.status!==400)throw e;if(q===lite){const nb=b.replace(/;course=\d+/,'');if(nb!==b)return fetchJ(nb,aq);if(!dropDT&&/difficultTurns/.test(q)){dropDT=true;return fetchJ(b,aq);}throw e;}}}return j;};
   const wantShort=sm&&!N&&!stop; // recommended: also ask for the shortest lorry route and compare all of them
   const [j,js]=await Promise.all([fetchJ(base),wantShort?fetchJ(base.replace('routingMode=fast','routingMode=short'),'').catch(()=>null):null]);
   if(js&&js.routes)j.routes=(j.routes||[]).concat(js.routes.map(x=>Object.assign(x,{_short:true})));
@@ -910,6 +934,7 @@ function dropPlan(bump){if(bump)planGen++;fsGen++;routes=[];selIdx=0;carSum=null
   $('v-plan').classList.remove('hasRoute');document.documentElement.classList.remove('hasroute');renderSum();updateReady();renderViaBar();}
 function editVia(fn){if(N)return;fn();planVia.to=toSel;dropPlan(true);clearTimeout(viaT);viaT=setTimeout(function go(){if(planRunning||loadAsking){viaT=setTimeout(go,600);return;}viaT=null;if(toSel)planRoute(true);},1200);drawVia();}
 function addVia(ll){if(N)return;
+  if(!toSel&&!routes.length){if(confirm('Go to this point?\n\nUse it when a place can\'t be found by name. Check the pin is on the right entrance.')){const it=pinItem({lat:ll.lat,lng:ll.lng},'Dropped pin');toSel=it;compTarget=null;$('toIn').value=it.name+' ('+it.lat.toFixed(4)+', '+it.lng.toFixed(4)+')';$('toSug').innerHTML='';invalidateRoute();toast('Destination set. Tap Find lorry route.',3000);}return;}
   if(!toSel||!(routes.length||viaT||planVia.length)){toast('Find a lorry route first, then long-press the map on the road you want.',4500);return;}
   if(planVia.length>=3){toast('Up to 3 via points. Remove one with the ✕ buttons under the map.',3500);return;}
   editVia(()=>planVia.push({lat:+ll.lat.toFixed(5),lng:+ll.lng.toFixed(5)}));}
@@ -1007,8 +1032,14 @@ function locate(){return new Promise((res,rej)=>{
 });}
 function bindSuggest(inp,box,set){
   let t,ctl;inp.addEventListener('input',()=>{clearTimeout(t);if(ctl)ctl.abort();set(null);const q=inp.value.trim();if(q.length<3){box.innerHTML='';return;}
-    t=setTimeout(async()=>{ctl=window.AbortController?new AbortController():null;const mine=ctl;try{const items=await suggest(q,here||[50.62,-3.41],mine&&mine.signal);if(mine!==ctl||inp.value.trim()!==q)return;box.innerHTML=items.length?'<div class="sug">'+items.map((it,i)=>'<button data-i="'+i+'">'+esc(it.name)+'<small>'+esc(it.sub)+'</small></button>').join('')+'</div>':'';
-      box.querySelectorAll('button').forEach(b=>b.onclick=()=>{const it=items[+b.dataset.i];inp.value=it.name;set(it);box.innerHTML='';inp.blur();});}catch(e){if(e.name==='AbortError')return;box.innerHTML='<div class="err">'+esc(e.message)+'</div>';}},300);});
+    t=setTimeout(async()=>{ctl=window.AbortController?new AbortController():null;const mine=ctl;try{let items=await suggest(q,here||[50.62,-3.41],mine&&mine.signal);if(mine!==ctl||inp.value.trim()!==q)return;
+      const draw=more=>{const coords=!!parseCoords(q);box.innerHTML='<div class="sug">'+items.map((it,i)=>'<button data-i="'+i+'">'+esc(it.name)+'<small>'+esc(it.sub)+'</small></button>').join('')
+          +(coords?'':more===1?'<div class="hint" style="padding:10px 12px">Searching more places…</div>':more===2?'<div class="hint" style="padding:10px 12px">'+(items.length?'':'Nothing found. ')+'Still not there? Type the postcode, paste the coordinates from Google Maps (long-press the place there, then copy the numbers), or long-press our map to drop a pin.</div>'
+            :'<button class="more" data-more="1"><b>🔍 Search more places</b><small>HERE places and OpenStreetMap</small></button>')+'</div>';
+        box.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>{const it=items[+b.dataset.i];inp.value=it.name;set(it);box.innerHTML='';inp.blur();});
+        const mb=box.querySelector('button[data-more]');if(mb)mb.onclick=async()=>{draw(1);const extra=await searchMore(q,here||[50.62,-3.41]);if(inp.value.trim()!==q)return;
+          extra.forEach(x=>{if(!items.some(o=>o.name.toLowerCase()===x.name.toLowerCase()&&hav([o.lat,o.lng],[x.lat,x.lng])<300))items.push(x);});draw(2);};};
+      draw(0);}catch(e){if(e.name==='AbortError')return;box.innerHTML='<div class="err">'+esc(e.message)+'</div>';}},300);});
 }
 function renderFavs(){
   const list=[];if(S.home)list.push({name:'Home',lat:S.home.lat,lng:S.home.lng,k:'home'});S.venues.forEach(v=>list.push(Object.assign({},venueDest(v),{name:v.name,venueId:v.id,k:'venue'})));
@@ -1153,9 +1184,18 @@ function renderFeed(){
 
 /* ---------- voice ---------- */
 let muted=false,voice=null;
-function pickVoice(){const vs=speechSynthesis.getVoices();voice=vs.find(v=>v.lang==='en-GB'&&/Daniel|Kate|Serena|Arthur|Martha/.test(v.name))||vs.find(v=>v.lang==='en-GB')||null;}
+// English voices on this phone, British first. The driver picks the clearest on the Truck tab (saved by voiceURI).
+function engVoices(){if(!('speechSynthesis'in window))return[];const vs=(speechSynthesis.getVoices()||[]).filter(v=>/^en([-_]|$)/i.test(v.lang||''));
+  const rank=v=>(/en[-_]GB/i.test(v.lang)?0:/en[-_](IE|AU|NZ)/i.test(v.lang)?1:2)+(/enhanced|premium|neural|natural/i.test(v.name)?-0.5:0);
+  return vs.slice().sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name));}
+function pickVoice(){const vs=engVoices();voice=(S.prefs.voiceURI&&vs.find(v=>v.voiceURI===S.prefs.voiceURI))||vs.find(v=>/en[-_]GB/i.test(v.lang)&&/Daniel|Kate|Serena|Arthur|Martha/.test(v.name))||vs.find(v=>/en[-_]GB/i.test(v.lang))||vs[0]||null;renderVoices();}
+function renderVoices(){const sel=$('voiceSel');if(!sel)return;const vs=engVoices();
+  sel.innerHTML=vs.length?vs.map(v=>'<option value="'+esc(v.voiceURI)+'"'+(voice&&v.voiceURI===voice.voiceURI?' selected':'')+'>'+esc(v.name)+' · '+esc(v.lang)+(v.localService===false?' · online':'')+'</option>').join(''):'<option value="">Phone default voice</option>';
+  const rs=$('voiceRate');if(rs)rs.value=String(S.prefs.voiceRate||1);}
+function sayTest(){if(!('speechSynthesis'in window)){toast('Spoken directions are not available on this browser.');return;}try{speechSynthesis.cancel();}catch(e){}
+  const u=new SpeechSynthesisUtterance('In 300 yards, turn left onto the B 3 1 7 4. Then, at the roundabout, take the second exit.');u.lang=voice?voice.lang:'en-GB';if(voice)u.voice=voice;u.rate=S.prefs.voiceRate||1;speechSynthesis.speak(u);}
 if('speechSynthesis'in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice;}
-function speak(t){if(muted||!S.prefs.voice||!('speechSynthesis'in window))return;const u=new SpeechSynthesisUtterance(t);u.lang='en-GB';if(voice)u.voice=voice;u.rate=1;speechSynthesis.speak(u);}
+function speak(t){if(muted||!S.prefs.voice||!('speechSynthesis'in window))return;const u=new SpeechSynthesisUtterance(t);u.lang=voice?voice.lang:'en-GB';if(voice)u.voice=voice;u.rate=S.prefs.voiceRate||1;speechSynthesis.speak(u);}
 
 /* ---------- navigation engine ---------- */
 let N=null,watchId=null,simT=null,wake=null;
@@ -1414,7 +1454,7 @@ function clearPlan(){
 }
 
 /* ---------- truck view ---------- */
-const PREFS=[['turns','Avoid difficult turns'],['uturns','Avoid U-turns'],['dirt','Avoid unpaved and dirt roads'],['ferry','Avoid ferries'],['tunnel','Avoid tunnels'],['motorway','Avoid motorways']];
+const PREFS=[['turns','Avoid “difficult” turns (HERE\'s own estimate from the angle of a junction, often wrong on country roads, and being retired by HERE; usually leave off. Your height, width, length and weight are always checked.)'],['uturns','Avoid U-turns'],['dirt','Avoid unpaved and dirt roads'],['ferry','Avoid ferries'],['tunnel','Avoid tunnels'],['motorway','Avoid motorways']];
 const PREFS2=[['traffic','Live traffic on the map and traffic alerts'],['voice','Spoken directions'],['smooth','Smooth mode warnings with horses on board']];
 function togHtml(list){return list.map(([k,t])=>'<button class="tog" data-k="'+k+'" aria-pressed="'+!!S.prefs[k]+'"><span>'+t+'</span><span class="sw"><i></i></span></button>').join('');}
 function loadTruck(){
@@ -1431,6 +1471,9 @@ function resetTrip(){loadOk=null;const t=S.truck;t.horses=0;t.aboard=[];t.extras
 function truckLine(){const t=S.truck;$('truckLine').innerHTML=truckReady()?esc(t.h.toFixed(2)+' m · '+weightTxt(true)+(t.horses?' · '+(named()&&t.aboard&&t.aboard.length&&t.aboard.length<=2?aboardNames(t.aboard).join(' & '):t.horses+' horse'+(t.horses>1?'s':'')):''))+' <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>':'Set up truck ›';
   const rb=$('readyBar');if(rb)updateReady();if(typeof renderTruckCard==='function'&&$('truckCard'))renderTruckCard();}
 
+$('voiceSel').onchange=()=>{S.prefs.voiceURI=$('voiceSel').value||null;save();pickVoice();sayTest();};
+$('voiceRate').onchange=()=>{S.prefs.voiceRate=+$('voiceRate').value||1;save();sayTest();};
+$('voiceTest').onclick=sayTest;
 $('saveTruck').onclick=()=>{
   loadOk=null;cmpCache=null; // truck details changed: the load is confirmed again before the next plan
   const errs=[];const num=(id,min,max,label,opt)=>{const raw=$(id).value.trim();if(raw===''){if(!opt)errs.push(label+' is missing');return null;}const v=parseFloat(raw);if(isNaN(v)||v<min||v>max){errs.push(label+' must be '+min+'–'+max);return null;}return v;};
