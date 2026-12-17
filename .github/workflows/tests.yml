@@ -2,10 +2,10 @@ name: Tests
 on:
   push:
     branches: [main]
-    paths: ['index.html', 'sw.js', 'manifest.webmanifest', 'tests/**', '.github/workflows/tests.yml']
+    paths: ['index.html', 'sw.js', 'manifest.webmanifest', 'tests/**', 'tools/fuel_sync.py', 'tools/windows/**', '.github/workflows/tests.yml']
   pull_request:
     branches: [main]
-    paths: ['index.html', 'sw.js', 'manifest.webmanifest', 'tests/**', '.github/workflows/tests.yml']
+    paths: ['index.html', 'sw.js', 'manifest.webmanifest', 'tests/**', 'tools/fuel_sync.py', 'tools/windows/**', '.github/workflows/tests.yml']
   workflow_dispatch:
 jobs:
   browser-tests:
