@@ -18,8 +18,21 @@ async def main():
         n1=len(URLS); await ev(pg,"()=>{N.lastReroute=0;return reroute(withCourse(),'closed')}"); await pg.wait_for_timeout(500)
         chk('2 next reroute: not sent again',URLS[n1:] and 'difficultTurns' not in unq(URLS[n1]))
         MODE['fn']=lambda u,o:{'status':400,'json':{"title":"Malformed request"}}
-        await ev(pg,"()=>{N.lastReroute=0;return reroute(withCourse(),'closed')}"); await pg.wait_for_timeout(500); s=await st(pg)
+        n3=len(URLS); await ev(pg,"()=>{N.lastReroute=0;return reroute(withCourse(),'closed')}"); await pg.wait_for_timeout(500); s=await st(pg)
         wait=await ev(pg,"Date.now()-N.lastReroute")
         chk('3 permanent 400 while driving: guidance held, follow road signs, normal back-off',s['s'] and 'follow road signs' in s['ins'] and 'Reroute failed' in s['feed'] and wait<3000,(s['deg'],wait))
+        chk('3 generic 400: bounded number of requests',0<len(URLS)-n3<=16,len(URLS)-n3)
+        await ctx.close()
+        # course-only rejection: the preference is kept and nothing is concluded about difficultTurns
+        MODE.update(fn=None,delay=0,tfn=None); ctx,pg,errs2=await mk(b); await drive_to_close(pg,400)
+        MODE['fn']=lambda u,o:{'status':400,'json':{"title":"Invalid course"}} if ';course=' in unq(u) else None
+        await ev(pg,"()=>{addAvoid(ptAlong(N.r,N.along+200),60,'closed');N.gpsHd=240;N.gpsHdAt=Date.now()}")
+        n4=len(URLS); await ev(pg,"()=>{N.lastReroute=0;return reroute(withCourse(),'closed')}"); await pg.wait_for_timeout(700); s=await st(pg)
+        okk=[unq(u) for u in URLS[n4:] if ';course=' not in unq(u)]
+        chk('4 course refused: retried without course, difficultTurns kept',okk and 'difficultTurns' in okk[0] and await ev(pg,"dtRefused===false"),okk[:1])
+        chk('4 new route, guidance on',s['south'] and not s['s'],s)
+        n5=len(URLS); await ev(pg,"()=>{N.lastReroute=0;return reroute(withCourse(),'closed')}"); await pg.wait_for_timeout(500)
+        chk('4 next reroute still asks for difficultTurns',any('difficultTurns' in unq(u) for u in URLS[n5:]))
+        errs+=errs2
         chk('errors',not errs,errs); await ctx.close(); await b.close()
 asyncio.run(main())

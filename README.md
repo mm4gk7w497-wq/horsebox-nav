@@ -60,7 +60,7 @@ Re-routes while you're driving are always allowed. You can change the free amoun
 - **Diesel on your route:** shows the cheapest forecourts within about a mile of the route, with the price and when it was updated. **Lorry access is unknown**, so check before you go. **Add stop** replans the route through that forecourt and shows the real detour. Your old route stays until the new one arrives, and is kept if that fails. The stop is kept if you go off route. Prices more than 2 days old are hidden.
 - **No signal:** tap **Download map for no signal**, ideally on Wi-Fi at home.
   - The map along the route is kept on the phone for 7 days.
-  - Guidance, voice and the speed sign work without signal. Traffic, re-routes and fuel prices need signal.
+  - Guidance and the speed sign work without signal. The voice does too when you pick a voice stored on the phone (voices marked "needs internet" go quiet without signal). Traffic, re-routes and fuel prices need signal.
   - The box shows **Ready**, **Partial** (some areas missing) or **Unavailable**, with the download date and how many map pieces are saved. It also checks every app file is on the phone, and notices if iOS has cleared the saved map.
   - The map is saved in the day or night look that was showing when you downloaded it.
 - **Changing the trip:** if you change the destination, start, time, or Leave at/Arrive by, the planned route is cancelled. Plan again after any change. Saving a change on the Truck tab that affects the weight (empty weight, average horse weight, or the weight of a horse on board) also cancels the planned and saved route, so you plan again and confirm the load.
