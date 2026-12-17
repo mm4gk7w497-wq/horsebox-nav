@@ -553,6 +553,13 @@ function profileNow(){const t=S.truck,p=S.prefs;return{h:t.h,w:t.w,l:t.l,axles:M
   turns:!!p.turns,uturns:!!p.uturns,dirt:!!p.dirt,ferry:!!p.ferry,tunnel:!!p.tunnel,motorway:!!p.motorway};}
 // everything the confirmed load depends on: routing profile, current weight and the inputs of its estimate
 function loadSig(){const t=S.truck;return JSON.stringify([profileKey(),t.empty,t.horseKg,t.horses,(t.aboard||[]).slice().sort(),t.extras,!!t.curManual,(S.horses||[]).map(h=>[h.id,h.kg])]);}
+// what the planned route's weight was worked out from: empty weight, average horse weight, who's aboard and their weights,
+// extras and the current weight. If any of it changes, the planned (and saved) route no longer matches the lorry.
+function estSig(){const t=S.truck,kg=id=>{const h=(S.horses||[]).find(x=>x.id===id);return h?h.kg:null;};
+  return JSON.stringify([t.empty,t.horseKg,t.horses,(t.aboard||[]).slice().sort().map(id=>[id,kg(id)]),t.extras,!!t.curManual,t.cur]);}
+function planChangedByLoad(){if(N)return;loadOk=null;cmpCache=null;fsGen++;fuelPending=null;const had=routes.length||S.plan;
+  invalidateRoute();if(S.plan){delete S.plan;save();}$('savedNote').style.display='none';
+  if(had)$('planErr').textContent='Truck or load details changed. Tap Find lorry route to plan again with the new load.';}
 function profileKey(pr){pr=pr||profileNow();return [pr.h,pr.w,pr.l,pr.axles,pr.gross,pr.cur,pr.limiter||0,pr.turns,pr.uturns,pr.dirt,pr.ferry,pr.tunnel,pr.motorway].join('|');}
 function truckParams(full,pr){
   const t=pr||profileNow(),p=t,q=[];
@@ -1757,7 +1764,8 @@ function exportFuelCsv(){const rows=[['date','litres','total_gbp','pence_per_lit
 /* ---------- horses ---------- */
 function renderHorses(){const L=S.horses||[];
   $('horseList').innerHTML=L.length?L.map(x=>'<div class="row card" style="padding:10px 12px;margin-top:6px"><span><b>'+esc(x.name)+'</b> <span class="mut small">'+x.kg+' kg</span></span><button class="lb" data-del="'+x.id+'" aria-label="Remove '+esc(x.name)+'">Remove</button></div>').join(''):'<div class="small mut">No horses added yet. Until you add them, trips use the average horse weight above.</div>';
-  $('horseList').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const x=S.horses.find(z=>z.id===b.dataset.del);if(!x||!confirm('Remove '+x.name+'?'))return;S.horses=S.horses.filter(z=>z!==x);const t=S.truck;t.aboard=(t.aboard||[]).filter(id=>id!==x.id);t.horses=named()?t.aboard.length:t.horses;t.curManual=false;save();renderHorses();truckLine();renderTrip();if(routes.length&&!N)drawRoutes(true);});}
+  $('horseList').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const s0=estSig();setTimeout(()=>{if(estSig()!==s0)planChangedByLoad();},0);const x=S.horses.find(z=>z.id===b.dataset.del);if(!x||!confirm('Remove '+x.name+'?'))return;S.horses=S.horses.filter(z=>z!==x);const t=S.truck;t.aboard=(t.aboard||[]).filter(id=>id!==x.id);t.horses=named()?t.aboard.length:t.horses;t.curManual=false;save();renderHorses();truckLine();renderTrip();if(routes.length&&!N)drawRoutes(true);});}
+{const st=$('saveTruck').onclick;$('saveTruck').onclick=()=>{const b=estSig();st();if(estSig()!==b)planChangedByLoad();};}
 $('hAdd').onclick=()=>{const n=$('hName').value.trim(),kg=parseFloat($('hKg').value);
   if(!n){toast('Type the horse\'s name.');return;}if(isNaN(kg)||kg<100||kg>1200){toast('Horse weight must be 100–1200 kg.');return;}
   S.horses=S.horses||[];if(S.horses.some(z=>z.name.toLowerCase()===n.toLowerCase())){toast(n+' is already on the list.');return;}

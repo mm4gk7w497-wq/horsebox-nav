@@ -17,10 +17,11 @@ async def main():
         await tab(pg,'truck')
         e=int(await pg.input_value('#tE') or 7600); await pg.fill('#tE',str(e+500)); await pg.fill('#tHW','600'); await pg.click('#saveTruck'); await pg.wait_for_timeout(300)
         await tab(pg,'plan'); M['urls']=[]
-        await lp(pg,50.626,-3.406)
-        chk('1 Truck save (empty / horse weight): load asked again before planning',await sheet(pg) and not vurls())
-        await pg.click('#lsOk'); await pg.wait_for_timeout(1500)
-        chk('1 then plans with the confirmed load',len(vurls())==1 and not await sheet(pg))
+        await lp(pg,50.626,-3.406,600)
+        chk('1 Truck save (empty / horse weight): plan and via points gone, long-press plans nothing',await pg.evaluate("routes.length===0&&planVia.length===0") and not vurls() and not await sheet(pg))
+        await pg.click('#routeBtn'); await pg.wait_for_timeout(300); s1=await sheet(pg)
+        await pg.click('#lsOk'); await pg.wait_for_selector('.rt'); await pg.wait_for_timeout(300); await lp(pg,50.626,-3.406)
+        chk('1 planning again asks for the load, then via edits work',s1 and len(vurls())==1 and not await sheet(pg))
         # 2 a named horse added on the Truck tab
         await tab(pg,'truck'); await pg.fill('#hName','Roland'); await pg.fill('#hKg','625'); await pg.click('#hAdd'); await pg.wait_for_timeout(200)
         await tab(pg,'plan'); M['urls']=[]; await lp(pg,50.627,-3.404)
@@ -36,8 +37,8 @@ async def main():
         M['fuelfail']=True; await pg.evaluate("toast('')")
         await pg.evaluate("()=>{setFuelStop({lat:50.626,lng:-3.406,name:'Esso 140.9p'});}"); await pg.wait_for_timeout(200)
         await pg.click('#viaBar .viaRm[data-i="0"]'); await pg.wait_for_timeout(3500)
-        st=await pg.evaluate("({fp:fuelPending,n:routes.length,mine:!!(routes[0]&&routes[0].mine),t:$('toast').textContent,fb:$('fuelBox').style.display})")
-        chk('4 failed fuel request overtaken by a via edit: no error, no stale message, latest plan kept',not errs and st['fp'] is None and st['mine'] and "fuel stop" not in st['t'],st)
+        st=await pg.evaluate("({fp:fuelPending,n:routes.length,mine:!!(routes[0]&&routes[0].mine),v:planVia.length,t:$('toast').textContent})")
+        chk('4 failed fuel request overtaken by a via edit: no error, no stale message, latest plan kept',not errs and st['fp'] is None and st['n']>0 and st['mine']==(st['v']>0) and "fuel stop" not in st['t'],st)
         await pg.evaluate("()=>{setFuelStop({lat:50.626,lng:-3.406,name:'Esso 140.9p'});}"); await pg.wait_for_timeout(200)
         await pg.evaluate("clearPlan()"); await pg.wait_for_timeout(2500); M['fuelfail']=False
         st=await pg.evaluate("({fp:fuelPending,n:routes.length,t:$('toast').textContent})")
@@ -57,5 +58,29 @@ async def main():
           const bad=spanMarks({spans:[{offset:'2',notices:[0]},{offset:1.5,notices:[0]},{offset:9,notices:[0]},{offset:1,notices:[5]}],notices:[{code:'x'}]},pl,()=>true).length;
           return [t,h,bad]})()""")
         chk('6 turn restriction at span end, height in the middle, bad offsets/indices skipped',r==[4,2,0],r)
-        chk('errors',not errs,errs); await ctx.close(); await b.close()
+        chk('errors',not errs,errs); await ctx.close()
+        # 7-10 (review of 0f5d519): load-estimate change on Truck Save invalidates the planned and saved route
+        ctx,pg,errs=await mk(b); await planned(pg)
+        cur0=await pg.evaluate("S.truck.cur")
+        await tab(pg,'truck'); e=int(await pg.input_value('#tE') or 7600); await pg.fill('#tE',str(e+300)); await pg.click('#saveTruck'); await pg.wait_for_timeout(300); await tab(pg,'plan')
+        st=await pg.evaluate("({cur:S.truck.cur,n:routes.length,start:$('startBtn').style.display,plan:!!S.plan,err:$('planErr').textContent})")
+        chk('7 empty weight changed (current weight kept): planned route removed, no direct Start',st['n']==0 and st['start']=='none' and not st['plan'] and 'plan again' in st['err'],(cur0,st))
+        M['urls']=[]; await pg.evaluate("()=>{setFuelStop({lat:50.626,lng:-3.406,name:'Esso'});}"); await pg.wait_for_timeout(500)
+        chk('7 no fuel replan with the old weight',not [u for u in M['urls'] if 'router.hereapi.com' in u])
+        await pg.click('#routeBtn'); await pg.wait_for_timeout(300)
+        chk('7 planning again asks for the load',await sheet(pg)); await pg.click('#lsOk'); await pg.wait_for_selector('.rt'); await pg.wait_for_timeout(300)
+        # 8 Save with nothing that affects the weight: the trip stays
+        await tab(pg,'truck'); await pg.click('#saveTruck'); await pg.wait_for_timeout(300); await tab(pg,'plan')
+        chk('8 Truck save without weight changes keeps the planned route',await pg.evaluate("routes.length>0&&$('startBtn').style.display!=='none'"))
+        # 9 deleting a horse that isn't aboard keeps the trip
+        await tab(pg,'truck'); await pg.fill('#hName','Orlando'); await pg.fill('#hKg','575'); await pg.click('#hAdd'); await pg.wait_for_timeout(200)
+        await pg.click('#horseList [data-del]'); await pg.wait_for_timeout(300); await tab(pg,'plan')
+        chk('9 adding / removing a horse not aboard keeps the trip',await pg.evaluate("routes.length>0"))
+        # 10 saved plan after a reload is removed by a load-estimate change
+        await pg.evaluate("savePlan()"); await pg.reload(); await pg.wait_for_timeout(800)
+        had=await pg.evaluate("!!S.plan")
+        await tab(pg,'truck'); await pg.fill('#tHW','650'); await pg.click('#saveTruck'); await pg.wait_for_timeout(300); await tab(pg,'plan')
+        st=await pg.evaluate("({plan:!!S.plan,note:$('savedNote').style.display})")
+        chk('10 saved route after reload removed when the load estimate changes',had and not st['plan'] and st['note']=='none',(had,st))
+        chk('7-10 errors',not errs,errs); await ctx.close(); await b.close()
 asyncio.run(main())

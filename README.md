@@ -61,7 +61,7 @@ Re-routes while you're driving are always allowed. You can change the free amoun
   - Guidance, voice and the speed sign work without signal. Traffic, re-routes and fuel prices need signal.
   - The box shows **Ready**, **Partial** (some areas missing) or **Unavailable**, with the download date and how many map pieces are saved. It also checks every app file is on the phone, and notices if iOS has cleared the saved map.
   - The map is saved in the day or night look that was showing when you downloaded it.
-- **Changing the trip:** if you change the destination, start, time, or Leave at/Arrive by, the planned route is cancelled. Plan again after any change.
+- **Changing the trip:** if you change the destination, start, time, or Leave at/Arrive by, the planned route is cancelled. Plan again after any change. Saving a change on the Truck tab that affects the weight (empty weight, average horse weight, or the weight of a horse on board) also cancels the planned and saved route, so you plan again and confirm the load.
 
 ## 5. Driving
 - Keep the phone mounted and on charge. The screen stays on while you navigate.
