@@ -1656,9 +1656,11 @@ function icsFor(c,v){
 }
 function goDrive(c,toHome){
   const v=S.venues.find(x=>x.id===c.venueId);if(!v)return;
+  if(toHome&&!S.home){toast('Set your home first (Shows tab, Set home here).');return;}
+  cancelSuggest();
   if(toHome){if(!S.home){toast('Set your home first (Shows tab, Set home here).');return;}toSel={name:'Home',lat:S.home.lat,lng:S.home.lng};fromSel=Object.assign({},venueDest(v),{name:v.name});$('fromIn').value=v.name;compTarget=null;}
   else{toSel=Object.assign({},venueDest(v),{name:v.name,venueId:v.id});fromSel=null;$('fromIn').value='';compTarget={venueId:v.id,compId:c.id};}
-  $('toIn').value=toSel.name;$('depIn').value='';show('plan');planRoute();
+  $('toIn').value=toSel.name;$('depIn').value='';invalidateRoute();syncPin();show('plan');planRoute();
 }
 function renderShows(){
   $('homeName').textContent=S.home?S.home.name:'Current location';
@@ -1977,12 +1979,12 @@ $('depIn').onchange=()=>{updateTimeLbl();invalidateRoute();};$('depIn').oninput=
 $('timeNow').onclick=()=>{invalidateRoute();$('depIn').value='';setTimeMode('leave');updateTimeLbl();$('timeBox').style.display='none';$('timeBtn').setAttribute('aria-expanded','false');};
 /* from: my location / pick on map, swap */
 $('fromPin').onclick=()=>{const b=$('fromPick');b.style.display=b.style.display==='none'?'flex':'none';};
-$('fromMe').onclick=()=>{fromSel=null;invalidateRoute();$('fromIn').value='';$('fromSug').innerHTML='';$('fromPick').style.display='none';toast('Starting from your current location',2000);};
+$('fromMe').onclick=()=>{cancelSuggest();fromSel=null;invalidateRoute();$('fromIn').value='';$('fromSug').innerHTML='';$('fromPick').style.display='none';toast('Starting from your current location',2000);};
 let fromMarker=null;
-$('fromMap').onclick=()=>{$('fromPick').style.display='none';initPmap();$('pmap').scrollIntoView({behavior:'smooth',block:'center'});toast('Tap the map where you are starting from',4000);
-  pmap.once('click',e=>{fromSel={name:'Pinned point',lat:e.latlng.lat,lng:e.latlng.lng};invalidateRoute();$('fromIn').value='Pinned point ('+e.latlng.lat.toFixed(4)+', '+e.latlng.lng.toFixed(4)+')';
+$('fromMap').onclick=()=>{cancelSuggest();$('fromPick').style.display='none';initPmap();$('pmap').scrollIntoView({behavior:'smooth',block:'center'});toast('Tap the map where you are starting from',4000);
+  pmap.once('click',e=>{cancelSuggest();fromSel={name:'Pinned point',lat:e.latlng.lat,lng:e.latlng.lng};invalidateRoute();$('fromIn').value='Pinned point ('+e.latlng.lat.toFixed(4)+', '+e.latlng.lng.toFixed(4)+')';
     if(fromMarker)pmap.removeLayer(fromMarker);fromMarker=L.circleMarker(e.latlng,{radius:8,color:'#F2F4F7',fillColor:'#7FB4FF',fillOpacity:1,weight:3}).addTo(pmap);toast('Start point set',1500);});};
-$('swapBtn').onclick=()=>{
+$('swapBtn').onclick=()=>{cancelSuggest();
   const f=fromSel||(here?{name:'My location',lat:here[0],lng:here[1]}:null),t=toSel;
   if(!t){toast('Choose a destination first',2000);return;}
   if(!f){toast('Waiting for your location — try again in a moment',2500);return;}
