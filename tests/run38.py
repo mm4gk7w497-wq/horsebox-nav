@@ -8,7 +8,7 @@ FAKE_VOICES="""
   window._spoke=[];window.SpeechSynthesisUtterance=function(t){this.text=t;this.lang='';this.voice=null;this.rate=1;};
   Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{getVoices:()=>V,speak:u=>window._spoke.push({t:u.text,v:u.voice&&u.voice.name,r:u.rate,l:u.lang}),cancel(){},onvoiceschanged:null}});})();
 """
-DISC={"items":[{"title":"Chard Equestrian","address":{"label":"Whitehouse Farm, Cricket St Thomas, Chard TA20 4PB"},"position":{"lat":50.8806,"lng":-2.8946}}]}
+DISC={"items":[{"title":"Chard Equestrian","address":{"label":"Whitehouse Farm, Cricket St Thomas, Chard TA20 4PB"},"position":{"lat":50.8806,"lng":-2.8946}},{"title":"Chard Equestrian","address":{"label":"Whitehouse Farm, Cricket St Thomas, Chard TA20 4PB"},"position":{"lat":50.88061,"lng":-2.89461}}]}
 OSM=[{"name":"Chard Equestrian Centre","display_name":"Chard Equestrian Centre, Cricket St Thomas, Somerset, England","lat":"50.8809","lon":"-2.8950"},
      {"name":"Chard Equestrian","display_name":"Chard Equestrian, Cricket St Thomas, Somerset, England","lat":"50.8806","lon":"-2.8946"}]
 async def main():
@@ -48,9 +48,9 @@ async def main():
         # Search more places
         M['urls']=[]; await pg.fill('#toIn','Chard Equestrian'); await pg.wait_for_selector('#toSug button[data-more]')
         await pg.click('#toSug button[data-more]'); await pg.wait_for_timeout(700); t=await pg.inner_text('#toSug')
-        chk('7 Search more places finds it in HERE places and OpenStreetMap','HERE places' in t and 'Chard Equestrian Centre' in t and 'OpenStreetMap' in t,t[:200])
+        chk('7 Search more places finds it in HERE places (no OpenStreetMap request)','HERE places' in t and 'Chard Equestrian' in t and not [u for u in M['urls'] if 'nominatim' in u],t[:200])
         n=await pg.evaluate("[...document.querySelectorAll('#toSug button[data-i]')].filter(x=>x.firstChild.textContent==='Chard Equestrian').length")
-        chk('7 same place from HERE and OpenStreetMap shown once',n==1,n)
+        chk('7 place shown once',n==1,n)
         chk('7 HERE place search counted in the usage meter',await pg.evaluate("usageNow().c.search")>=1)
         chk('7 tips shown after searching more','postcode' in t and 'long-press our map' in t)
         # drop a pin when there is no destination
@@ -67,7 +67,7 @@ async def main():
         ctx,pg,errs=await mk(b)
         async def dt400(r):
             u=urllib.parse.unquote(r.request.url)
-            if 'difficultTurns' in u: return await r.fulfill(status=400,json={"title":"Invalid value for avoid[features]"})
+            if 'difficultTurns' in u: M['urls'].append(r.request.url); return await r.fulfill(status=400,json={"title":"Invalid value for avoid[features]"})
             return await r.fallback()
         await pg.route('**/v8/routes**',dt400)
         await pg.evaluate("()=>{S.prefs.turns=true;save()}"); M['urls']=[]

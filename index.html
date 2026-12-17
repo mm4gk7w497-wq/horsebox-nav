@@ -355,6 +355,7 @@ textarea{background:var(--in);border:1px solid var(--line);border-radius:10px;pa
     <div class="field" style="margin:0"><label for="voiceRate">Speed</label><select id="voiceRate" style="width:100%;min-height:46px"><option value="0.85">Slower</option><option value="1">Normal</option><option value="1.1">Faster</option></select></div>
     <button class="btn sec" id="voiceTest" style="align-self:end">▶ Test voice</button>
   </div>
+  <div class="hint" id="voiceNote" style="display:none;color:var(--warn)"></div>
   <div class="hint">Pick the voice you hear best in the cab. For clearer voices, download one on the iPhone: Settings → Accessibility → Spoken Content → Voices → English → choose an “Enhanced” or “Premium” voice. Then close and reopen Horsebox Nav. Some downloaded voices may not appear in web apps.</div>
   <div class="field" style="margin-top:10px"><label for="welH">Welfare stop reminder every (hours, 0 = off)</label><input id="welH" type="number" step="0.5" inputmode="decimal"></div>
 
@@ -546,21 +547,27 @@ async function hereFetch(url,signal){
   return r.json();
 }
 let sugCache={};try{sugCache=JSON.parse(localStorage.getItem('hbnav.sug')||'{}');}catch(e){}
-// coordinates typed or pasted, or a Google Maps link ("…/@50.87,-2.88,17z…", "!3d50.87!4d-2.88", "q=50.87,-2.88")
-function parseCoords(q){const t=String(q||'').trim();let m=t.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/)||t.match(/[?&](?:q|ll|query|destination)=(-?\d+(?:\.\d+)?)(?:,|%2C)\s*(-?\d+(?:\.\d+)?)/)||t.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/)||t.match(/^\(?\s*(-?\d{1,2}\.\d+)\s*[, ]\s*(-?\d{1,3}\.\d+)\s*\)?$/);
-  if(!m)return null;const lat=+m[1],lng=+m[2];if(!(Math.abs(lat)<=90&&Math.abs(lng)<=180))return null;return{lat,lng};}
-function pinItem(c,name){return{name:name||('Pin '+c.lat.toFixed(5)+', '+c.lng.toFixed(5)),sub:'Exact point · check it on the map',lat:+c.lat.toFixed(6),lng:+c.lng.toFixed(6)};}
-// "Search more places": HERE's place search plus OpenStreetMap, on request only (not while typing)
-async function searchMore(q,at){const out=[],seen=(n,p)=>out.some(o=>o.name.toLowerCase()===n.toLowerCase()&&hav([o.lat,o.lng],p)<300);
-  const jobs=[];
-  if(S.apiKey&&!overFree('search'))jobs.push(hereFetch('https://discover.search.hereapi.com/v1/discover?q='+encodeURIComponent(q)+'&at='+at[0]+','+at[1]+'&in=countryCode:GBR&limit=6&lang=en-GB&apiKey='+encodeURIComponent(S.apiKey))
-    .then(j=>(j.items||[]).filter(i=>i.position).forEach(i=>{const p=[i.position.lat,i.position.lng];if(!seen(i.title,p))out.push({name:i.title,sub:((i.address&&i.address.label)||'')+' · HERE places',lat:p[0],lng:p[1]});})).catch(()=>{}));
-  const ctl=window.AbortController?new AbortController():null;const tm=setTimeout(()=>ctl&&ctl.abort(),8000);
-  jobs.push(fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=gb&limit=6&q='+encodeURIComponent(q),{signal:ctl&&ctl.signal,headers:{'Accept-Language':'en-GB'}})
-    .then(r=>r.ok?r.json():[]).then(a=>(a||[]).forEach(i=>{const p=[+i.lat,+i.lon],n=i.name||String(i.display_name||'').split(',')[0];if(n&&isFinite(p[0])&&!seen(n,p))out.push({name:n,sub:String(i.display_name||'').split(',').slice(1,4).join(',').trim()+' · OpenStreetMap',lat:p[0],lng:p[1]});})).catch(()=>{}).finally(()=>clearTimeout(tm)));
-  await Promise.all(jobs);return out;}
+// A destination from numbers or a link is only taken when it is an explicit point: typed coordinates ("50.8806, -2.8946"),
+// a Google Maps place point (!3d..!4d..) or an explicit q=/query=/destination= coordinate. A map-view centre (@lat,lng or ll=)
+// is NOT a place, and short or directions links can't be read here: those return a message instead.
+function parseCoords(q){const t=String(q||'').trim(),num='(-?\\d{1,3}(?:\\.\\d+)?)';
+  const ok=(lat,lng,kind)=>{lat=+lat;lng=+lng;return Math.abs(lat)<=90&&Math.abs(lng)<=180&&!(lat===0&&lng===0)?{lat,lng,kind}:{bad:'Those numbers are not a valid latitude and longitude.'};};
+  let m=t.match(new RegExp('^\\(?\\s*'+num+'\\s*,\\s*'+num+'\\s*\\)?$'));if(m)return ok(m[1],m[2],'typed');
+  if(!/^https?:\/\//i.test(t))return null;let u;try{u=new URL(t);}catch(e){return null;}
+  const host=u.hostname.toLowerCase();
+  if(/(^|\.)goo\.gl$|maps\.app\.goo\.gl$/.test(host))return{bad:'Short links can\'t be opened here. In Google Maps, long-press the lorry entrance, copy the numbers shown (like 50.8806, -2.8946) and paste them, or long-press our map to drop a pin.'};
+  if(!/(^|\.)google\.[a-z.]+$/.test(host)||!/^\/?maps/.test(u.pathname))return null;
+  if(/\/maps\/dir\//.test(u.pathname)||u.searchParams.get('origin')||u.searchParams.get('waypoints'))return{bad:'That is a directions link with more than one place. Paste the coordinates of the destination only.'};
+  const path=decodeURIComponent(u.pathname+u.hash),pl=path.match(/!3d(-?\d{1,3}\.\d+)!4d(-?\d{1,3}\.\d+)/);if(pl)return ok(pl[1],pl[2],'place');
+  for(const k of['destination','query','q']){const v=u.searchParams.get(k);const mm=v&&v.trim().match(new RegExp('^'+num+'\\s*,\\s*'+num+'$'));if(mm)return ok(mm[1],mm[2],'link');}
+  return{bad:'That link only shows where the map was looking, not the place itself. In Google Maps, long-press the lorry entrance and copy the numbers, or long-press our map to drop a pin.'};}
+function pinItem(c,name){return{name:name||('Pin '+c.lat.toFixed(5)+', '+c.lng.toFixed(5)),sub:'Point you entered · check the pin and the lorry entrance on the map',lat:+c.lat.toFixed(6),lng:+c.lng.toFixed(6),pin:true};}
+// "Search more places": HERE's place search, on request only (not while typing); obsolete requests are aborted
+async function searchMore(q,at,signal){if(!S.apiKey)throw new Error('Add your HERE API key on the Truck tab first.');
+  const j=await hereFetch('https://discover.search.hereapi.com/v1/discover?q='+encodeURIComponent(q)+'&at='+at[0]+','+at[1]+'&in=countryCode:GBR&limit=8&lang=en-GB&apiKey='+encodeURIComponent(S.apiKey),signal);
+  return(j.items||[]).filter(i=>i.position).map(i=>({name:i.title,sub:((i.address&&i.address.label)||'')+' · HERE places',lat:i.position.lat,lng:i.position.lng}));}
 async function suggest(q,at,signal){
-  const pc=parseCoords(q);if(pc)return[pinItem(pc)];
+  const pc=parseCoords(q);if(pc&&pc.bad){const e=new Error(pc.bad);e.tip=true;throw e;}if(pc)return[pinItem(pc)];
   if(!S.apiKey)throw new Error('Add your HERE API key on the Truck tab first.');
   const key=q.toLowerCase();
   const u='https://autosuggest.search.hereapi.com/v1/autosuggest?q='+encodeURIComponent(q)+'&at='+at[0]+','+at[1]+'&in=countryCode:GBR&limit=6&lang=en-GB&apiKey='+encodeURIComponent(S.apiKey);
@@ -653,6 +660,10 @@ function markClosed(at){
   if(N.rerouting){N.again='closed';return;}
   N.lastReroute=0;reroute(withCourse(),'closed');
 }
+// HERE has deprecated avoid[features]=difficultTurns. Once it refuses it, the app stops sending it for this session and says so once.
+let dtRefused=false;
+function stripDT(q){return q.replace(/(avoid\[features\]=)([^&]*)/,(m,a,v)=>{const r=v.split(',').filter(x=>x&&x!=='difficultTurns').join(',');return r?a+r:'';}).replace(/&&+/g,'&').replace(/&$/,'');}
+function dtNotice(){toast('HERE no longer accepts “Avoid difficult turns”, so routes are planned without it. Your lorry\'s height, width, length and weight are still checked.',6000);logA('info','Difficult turns not available','HERE no longer accepts this preference; routes are planned without it');}
 async function getRoutes(from,to,dep,alts,pr,via,stop){
   if(!S.apiKey)throw new Error('Add your HERE API key on the Truck tab first.');
   if(!truckReady())throw new Error('Enter your horsebox height, width and length on the Truck tab first, so routes can be checked against them.');
@@ -667,9 +678,15 @@ async function getRoutes(from,to,dep,alts,pr,via,stop){
   const lite='&return=polyline,summary,actions,instructions&lang=en-GB'+altQ+'&'+truckParams(false,pr).join('&');
   // 400: try simpler answers; if even the simplest is refused, try once without the direction of travel. Avoid areas and truck details always stay.
   const fullN=fullSA.replace('streetAttributes&','streetAttributes,notices&'),tiers=N?[fullSA,full,mid,lite]:[fullN,fullSA,full,mid,lite];
-  // HERE is retiring avoid[features]=difficultTurns: if even the simplest request is refused, try once without it
-  let dropDT=false;const noDT=q=>dropDT?q.replace(/(avoid\[features\]=)([^&]*)/,(m,a,v)=>{const r=v.split(',').filter(x=>x!=='difficultTurns').join(',');return r?a+r:'';}).replace(/&&+/g,'&').replace(/&$/,''):q;
-  const fetchJ=async(b,aq)=>{let j;for(const q0 of tiers){const q=noDT(q0);try{j=await hereFetch(b+depQ+(aq==null?q:q.replace(altQ,aq)));break;}catch(e){if(e.status!==400)throw e;if(q===lite){const nb=b.replace(/;course=\d+/,'');if(nb!==b)return fetchJ(nb,aq);if(!dropDT&&/difficultTurns/.test(q)){dropDT=true;return fetchJ(b,aq);}throw e;}}}return j;};
+  // 400s: simpler answers first (tiers), then, per request and at most once each: without the deprecated difficultTurns
+  // preference (remembered for the session once HERE is known to refuse it), then without the direction of travel.
+  // Truck dimensions, every other avoid feature and avoid areas always stay; the last real HERE error is thrown.
+  const hasDT=/difficultTurns/.test(tiers[tiers.length-1]);
+  const fetchJ=async(b,aq,o)=>{o=o||{dt:dtRefused};let last;
+    for(const q0 of tiers){const q=o.dt?stripDT(q0):q0;try{const j=await hereFetch(b+depQ+(aq==null?q:q.replace(altQ,aq)));if(o.dt&&hasDT&&!dtRefused){dtRefused=true;dtNotice();}return j;}catch(e){if(e.status!==400)throw e;last=e;}}
+    if(hasDT&&!o.dt)return fetchJ(b,aq,{dt:true,nc:o.nc});
+    const nb=b.replace(/;course=\d+/,'');if(!o.nc&&nb!==b)return fetchJ(nb,aq,{dt:o.dt,nc:true});
+    throw last;};
   const wantShort=sm&&!N&&!stop; // recommended: also ask for the shortest lorry route and compare all of them
   const [j,js]=await Promise.all([fetchJ(base),wantShort?fetchJ(base.replace('routingMode=fast','routingMode=short'),'').catch(()=>null):null]);
   if(js&&js.routes)j.routes=(j.routes||[]).concat(js.routes.map(x=>Object.assign(x,{_short:true})));
@@ -790,7 +807,7 @@ async function carViolations(coords){
   const step=Math.ceil(coords.length/900),trace=coords.filter((_,i)=>i%step===0).map(c=>({lat:c[0],lng:c[1]}));
   const last=coords[coords.length-1];trace.push({lat:last[0],lng:last[1]});
   if(overFree('truck'))return[];countUse('truck');
-  const u=q=>'https://router.hereapi.com/v8/import?transportMode=truck&return='+q+'&'+truckParams(false).join('&')+'&apiKey='+encodeURIComponent(S.apiKey);
+  const tp=truckParams(false).join('&'),u=q=>'https://router.hereapi.com/v8/import?transportMode=truck&return='+q+'&'+(dtRefused?stripDT(tp):tp)+'&apiKey='+encodeURIComponent(S.apiKey);
   const post=q=>fetch(u(q),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({trace})});
   let r=await post('polyline,summary&spans=notices');if(r.status===400){if(overFree('truck'))return[];countUse('truck');r=await post('summary');}
   if(!r.ok)return[];const j=await r.json();const out=new Set(),pts=[];
@@ -1031,16 +1048,25 @@ function locate(){return new Promise((res,rej)=>{
   get(true,12000);
 });}
 function bindSuggest(inp,box,set){
-  let t,ctl;inp.addEventListener('input',()=>{clearTimeout(t);if(ctl)ctl.abort();set(null);const q=inp.value.trim();if(q.length<3){box.innerHTML='';return;}
-    t=setTimeout(async()=>{ctl=window.AbortController?new AbortController():null;const mine=ctl;try{let items=await suggest(q,here||[50.62,-3.41],mine&&mine.signal);if(mine!==ctl||inp.value.trim()!==q)return;
-      const draw=more=>{const coords=!!parseCoords(q);box.innerHTML='<div class="sug">'+items.map((it,i)=>'<button data-i="'+i+'">'+esc(it.name)+'<small>'+esc(it.sub)+'</small></button>').join('')
-          +(coords?'':more===1?'<div class="hint" style="padding:10px 12px">Searching more places…</div>':more===2?'<div class="hint" style="padding:10px 12px">'+(items.length?'':'Nothing found. ')+'Still not there? Type the postcode, paste the coordinates from Google Maps (long-press the place there, then copy the numbers), or long-press our map to drop a pin.</div>'
-            :'<button class="more" data-more="1"><b>🔍 Search more places</b><small>HERE places and OpenStreetMap</small></button>')+'</div>';
-        box.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>{const it=items[+b.dataset.i];inp.value=it.name;set(it);box.innerHTML='';inp.blur();});
-        const mb=box.querySelector('button[data-more]');if(mb)mb.onclick=async()=>{draw(1);const extra=await searchMore(q,here||[50.62,-3.41]);if(inp.value.trim()!==q)return;
-          extra.forEach(x=>{if(!items.some(o=>o.name.toLowerCase()===x.name.toLowerCase()&&hav([o.lat,o.lng],[x.lat,x.lng])<300))items.push(x);});draw(2);};};
-      draw(0);}catch(e){if(e.name==='AbortError')return;box.innerHTML='<div class="err">'+esc(e.message)+'</div>';}},300);});
+  let t,ctl,gen=0;const TIP='Still not there? Type the postcode, paste the coordinates of the lorry entrance from Google Maps (long-press the place there and copy the numbers), or long-press our map to drop a pin.';
+  const same=(a,b)=>a.name.toLowerCase()===b.name.toLowerCase()&&hav([a.lat,a.lng],[b.lat,b.lng])<25; // only the very same point; nearby entrances stay separate
+  inp.addEventListener('input',()=>{clearTimeout(t);if(ctl)ctl.abort();const my=++gen;set(null);const q=inp.value.trim();if(q.length<3){box.innerHTML='';return;}
+    t=setTimeout(async()=>{ctl=window.AbortController?new AbortController():null;const sig=ctl&&ctl.signal;let items=[],fail=null;
+      try{items=(await suggest(q,here||[50.62,-3.41],sig)).slice();}catch(e){if(e.name==='AbortError'||my!==gen)return;fail=e;}
+      if(my!==gen)return;
+      const draw=state=>{if(my!==gen)return;const exact=!!parseCoords(q)&&!fail,canMore=!exact&&!(fail&&fail.tip)&&!!S.apiKey;
+        box.innerHTML=(fail?'<div class="err">'+esc(fail.message)+'</div>':'')+'<div class="sug">'+items.map((it,i)=>'<button data-i="'+i+'">'+esc(it.name)+'<small>'+esc(it.sub)+'</small></button>').join('')
+          +(exact?'':state==='busy'?'<div class="hint" style="padding:10px 12px">Searching more places…</div>':state==='done'?'<div class="hint" style="padding:10px 12px">'+(items.length?'':'No places found. ')+esc(TIP)+'</div>'
+            :state==='err'?'<div class="hint" style="padding:10px 12px">Couldn\'t search more places just now. '+esc(TIP)+'</div>'
+            :(canMore?'<button class="more" data-more="1"><b>🔍 Search more places</b><small>HERE places</small></button>':'')+(fail&&!canMore?'<div class="hint" style="padding:10px 12px">'+esc(TIP)+'</div>':''))+'</div>';
+        box.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>{const it=items[+b.dataset.i];gen++;if(ctl)ctl.abort();inp.value=it.name;set(it);box.innerHTML='';inp.blur();if(it.pin)showPin(it);});
+        const mb=box.querySelector('button[data-more]');if(mb)mb.onclick=async()=>{draw('busy');ctl=window.AbortController?new AbortController():null;
+          try{const extra=await searchMore(q,here||[50.62,-3.41],ctl&&ctl.signal);if(my!==gen)return;extra.forEach(x=>{if(!items.some(o=>same(o,x)))items.push(x);});draw('done');}
+          catch(e){if(e.name==='AbortError'||my!==gen)return;draw('err');}};};
+      draw('');},300);});
 }
+// a pin from numbers or a link: show it on the planning map so the entrance can be checked before planning
+let pinMk=null;function showPin(it){if(!pmap)return;if(pinMk)pmap.removeLayer(pinMk);pinMk=L.marker([it.lat,it.lng],{title:'Destination pin',icon:L.divIcon({className:'',html:'<div class="pin">B</div>',iconSize:[30,30],iconAnchor:[15,15]})}).addTo(pmap).bindPopup('Destination pin. Check it is on the lorry entrance; if not, long-press the right spot after clearing the destination.').openPopup();pmap.setView([it.lat,it.lng],16);}
 function renderFavs(){
   const list=[];if(S.home)list.push({name:'Home',lat:S.home.lat,lng:S.home.lng,k:'home'});S.venues.forEach(v=>list.push(Object.assign({},venueDest(v),{name:v.name,venueId:v.id,k:'venue'})));
   (S.recents||[]).forEach(r=>{if(!list.some(x=>x.name===r.name))list.push(Object.assign({},r,{k:'recent'}));});
@@ -1188,9 +1214,14 @@ let muted=false,voice=null;
 function engVoices(){if(!('speechSynthesis'in window))return[];const vs=(speechSynthesis.getVoices()||[]).filter(v=>/^en([-_]|$)/i.test(v.lang||''));
   const rank=v=>(/en[-_]GB/i.test(v.lang)?0:/en[-_](IE|AU|NZ)/i.test(v.lang)?1:2)+(/enhanced|premium|neural|natural/i.test(v.name)?-0.5:0);
   return vs.slice().sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name));}
-function pickVoice(){const vs=engVoices();voice=(S.prefs.voiceURI&&vs.find(v=>v.voiceURI===S.prefs.voiceURI))||vs.find(v=>/en[-_]GB/i.test(v.lang)&&/Daniel|Kate|Serena|Arthur|Martha/.test(v.name))||vs.find(v=>/en[-_]GB/i.test(v.lang))||vs[0]||null;renderVoices();}
+// default: a voice on the phone itself (works without signal), British first
+function pickVoice(){const vs=engVoices(),loc=vs.filter(v=>v.localService!==false);const saved=S.prefs.voiceURI&&vs.find(v=>v.voiceURI===S.prefs.voiceURI);
+  voice=saved||loc.find(v=>/en[-_]GB/i.test(v.lang)&&/Daniel|Kate|Serena|Arthur|Martha/.test(v.name))||loc.find(v=>/en[-_]GB/i.test(v.lang))||loc[0]||vs[0]||null;
+  voiceMissing=!!(S.prefs.voiceURI&&!saved&&vs.length);renderVoices();}
+let voiceMissing=false;
 function renderVoices(){const sel=$('voiceSel');if(!sel)return;const vs=engVoices();
-  sel.innerHTML=vs.length?vs.map(v=>'<option value="'+esc(v.voiceURI)+'"'+(voice&&v.voiceURI===voice.voiceURI?' selected':'')+'>'+esc(v.name)+' · '+esc(v.lang)+(v.localService===false?' · online':'')+'</option>').join(''):'<option value="">Phone default voice</option>';
+  sel.innerHTML=vs.length?vs.map(v=>'<option value="'+esc(v.voiceURI)+'"'+(voice&&v.voiceURI===voice.voiceURI?' selected':'')+'>'+esc(v.name)+' · '+esc(v.lang)+(v.localService===false?' · needs internet':'')+'</option>').join(''):'<option value="">Phone\'s default voice (no English voices listed yet)</option>';
+  const n=$('voiceNote');if(n){n.textContent=voiceMissing?'Your saved voice isn\'t available on this phone now, so '+(voice?voice.name:'the phone\'s default voice')+' is used. Pick another, or download it again in iPhone Settings.':voice&&voice.localService===false?'This voice needs internet: with no signal the phone may use another voice.':'';n.style.display=n.textContent?'block':'none';}
   const rs=$('voiceRate');if(rs)rs.value=String(S.prefs.voiceRate||1);}
 function sayTest(){if(!('speechSynthesis'in window)){toast('Spoken directions are not available on this browser.');return;}try{speechSynthesis.cancel();}catch(e){}
   const u=new SpeechSynthesisUtterance('In 300 yards, turn left onto the B 3 1 7 4. Then, at the roundabout, take the second exit.');u.lang=voice?voice.lang:'en-GB';if(voice)u.voice=voice;u.rate=S.prefs.voiceRate||1;speechSynthesis.speak(u);}
@@ -1454,7 +1485,7 @@ function clearPlan(){
 }
 
 /* ---------- truck view ---------- */
-const PREFS=[['turns','Avoid “difficult” turns (HERE\'s own estimate from the angle of a junction, often wrong on country roads, and being retired by HERE; usually leave off. Your height, width, length and weight are always checked.)'],['uturns','Avoid U-turns'],['dirt','Avoid unpaved and dirt roads'],['ferry','Avoid ferries'],['tunnel','Avoid tunnels'],['motorway','Avoid motorways']];
+const PREFS=[['turns','Avoid “difficult” turns (an optional HERE preference based on junction angles, being retired by HERE; it can cause unwanted detours. It is not a lorry restriction: your height, width, length and weight are always checked.)'],['uturns','Avoid U-turns'],['dirt','Avoid unpaved and dirt roads'],['ferry','Avoid ferries'],['tunnel','Avoid tunnels'],['motorway','Avoid motorways']];
 const PREFS2=[['traffic','Live traffic on the map and traffic alerts'],['voice','Spoken directions'],['smooth','Smooth mode warnings with horses on board']];
 function togHtml(list){return list.map(([k,t])=>'<button class="tog" data-k="'+k+'" aria-pressed="'+!!S.prefs[k]+'"><span>'+t+'</span><span class="sw"><i></i></span></button>').join('');}
 function loadTruck(){
