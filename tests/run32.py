@@ -26,7 +26,7 @@ def mkroute(pts,inc_at=None):
     return {"routes":[{"sections":[sec]}]},line
 MAIN,MAINLINE=mkroute([START,CLOSE,DEST],CLOSE)
 sug={"items":[{"title":"Saundercroft Road, Exeter","address":{"label":"EX5 2PF"},"position":{"lat":DEST[0],"lng":DEST[1]}}]}
-URLS=[]
+URLS=[]; MODE={'fn':None,'delay':0,'tfn':None}
 def origin_of(u):
     q=urllib.parse.parse_qs(urllib.parse.urlparse(u).query); o=q['origin'][0].split(';')[0].split(',')
     return (float(o[0]),float(o[1]))
@@ -47,10 +47,14 @@ async def mk(b):
         if 'leaflet-rotate' in u: return await r.fulfill(path='node_modules/leaflet-rotate/dist/leaflet-rotate.js')
         if 'unpkg.com/leaflet' in u: return await r.fulfill(path='node_modules/leaflet/dist/'+u.split('/')[-1])
         if 'autosuggest' in u: return await r.fulfill(json=sug)
-        if 'data.traffic.hereapi.com' in u: return await r.fulfill(json={"results":[]})
+        if 'data.traffic.hereapi.com' in u: return await r.fulfill(json=MODE['tfn']() if MODE['tfn'] else {"results":[]})
         if 'router.hereapi.com' in u:
             if 'transportMode=car' in u: return await r.fulfill(json={"routes":[{"sections":[{"summary":{"duration":2000,"length":43000}}]}]})
             URLS.append(u); o=origin_of(u)
+            if MODE['delay']: await asyncio.sleep(MODE['delay'])
+            if MODE['fn']:
+                x=MODE['fn'](u,o)
+                if x is not None: return await r.fulfill(**x)
             if abs(o[0]-START[0])<1e-4 and abs(o[1]-START[1])<1e-4: return await r.fulfill(json=MAIN)
             # HERE answers from where the lorry is: back to the A30, unless that road is avoided
             j,_=mkroute([o,SOUTH,DEST]) if has_avoid(u) else mkroute([o,CLOSE,DEST],CLOSE)
@@ -91,7 +95,7 @@ async def main():
         chk('A avoided area covers the closed road',any(inside(CLOSE,x) or any(inside(q,x) for q in MAINLINE if abs(q[1]-CLOSE[1])<0.004) for x in bx),bx)
         chk('A avoided area does not cover the lorry',not any(inside(here,x) for x in bx))
         chk('A origin carries heading',';course=' in urllib.parse.unquote(u),urllib.parse.unquote(u)[:120])
-        st=await pg.evaluate("({south:N.r.coords.some(c=>Math.abs(c[0]-50.80)<0.002&&Math.abs(c[1]+3.10)<0.002),feed:S.feed.map(f=>f.t),avoid:N.avoid.map(x=>x.why)})")
+        st=await pg.evaluate("({south:N.r.coords.some(c=>Math.abs(c[0]-50.80)<0.002&&Math.abs(c[1]+3.10)<0.002),feed:S.feed.map(f=>f.t),avoid:N.closures.map(x=>x.why)})")
         chk('A new route goes round',st['south'] and 'Road closed (you marked it)' in st['feed'] and 'Rerouted' in st['feed'],st)
         await pg.screenshot(path='v32_closed.png')
         chk('A errors',not errs,errs); await ctx.close()
@@ -108,7 +112,7 @@ async def main():
         r1=URLS[n0:]; chk('B first reroute when leaving the A30',len(r1)>=1)
         chk('B first reroute carries heading, no avoid yet',r1 and ';course=' in urllib.parse.unquote(r1[0]) and not has_avoid(r1[0]))
         await pg.evaluate("N.lastReroute=Date.now()-21000"); n1=len(URLS); await off(4)
-        r2=URLS[n1:]; st=await pg.evaluate("({streak:N.devStreak,avoid:N.avoid.map(x=>x.why),t:$('aT').textContent,south:N.r.coords.some(c=>Math.abs(c[0]-50.80)<0.002)})")
+        r2=URLS[n1:]; st=await pg.evaluate("({streak:N.devStreak,avoid:N.skips.map(x=>x.why),t:$('aT').textContent,south:N.r.coords.some(c=>Math.abs(c[0]-50.80)<0.002)})")
         chk('B second ignored reroute avoids the road turned away from',r2 and has_avoid(r2[0]) and 'skipped' in st['avoid'],st)
         chk('B says it follows your way',st['t']=='Following your way' and st['south'],st)
         # the new route goes south too; drive somewhere else again to check the back-off
@@ -120,8 +124,8 @@ async def main():
         for q in side[4:]: await fix(pg,q,270)
         await pg.wait_for_timeout(400); chk('B reroutes again after 45 s',len(URLS)>n2)
         feed=await pg.evaluate("S.feed.map(f=>f.t)")
-        chk('C same roadworks not repeated after reroutes',feed.count('Roadworks')<=1,feed)
+        chk('C same roadworks not repeated after reroutes',feed.count('Roadworks')==1,feed)
         await pg.screenshot(path='v32_yourway.png')
         chk('B errors',not errs,errs); await ctx.close()
         await b.close()
-asyncio.run(main())
+if __name__=='__main__': asyncio.run(main())
