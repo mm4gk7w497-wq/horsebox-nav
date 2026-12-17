@@ -5,6 +5,10 @@ exec(open('run33.py').read().split("async def main")[0])
 def line(a,b): return dens(a,b,40)+[b]
 def jroute(pts):
     j,_=mkroute(pts); return j
+def jraw(pts):
+    j,_=mkroute(pts[:2]); sec=j['routes'][0]['sections'][0]; sec['polyline']=enc(pts)
+    sec['actions']=[{"action":"depart","instruction":"Go.","offset":0},{"action":"arrive","instruction":"Arrive.","offset":len(pts)-1}]
+    sec['spans']=[{"offset":0,"speedLimit":26.8,"names":[{"value":"A30"}]}]; sec.pop('incidents',None); return j
 def off(p,dn,de): return (p[0]+dn/111320, p[1]+de/(111320*math.cos(math.radians(p[0]))))
 async def main():
     async with async_playwright() as p:
@@ -13,18 +17,37 @@ async def main():
         MODE.update(fn=None,delay=0,tfn=None); ctx,pg,errs=await mk(b); await drive_to_close(pg,3000)
         Q=tuple(await ev(pg,"N.last")); Qc=off(Q,45,0)   # closure box (half-size 60 m) with the lorry 15 m inside its south edge
         await ev(pg,"([a,b])=>{const k=boxAt([a,b],60);k.why='closed';N.closures=[k];N.avRev++}",list(Qc))
-        # a: route runs north along the closed stretch (more than the shortest way out) -> refused
+        # a: lorry inside a marked closure: no route is accepted (not even one along the closed stretch)
         MODE['fn']=lambda u,o:{'json':jroute([o,off(o,400,0),DEST])}
         await ev(pg,"()=>{N.lastReroute=0;return reroute(withCourse(),'closed')}"); await pg.wait_for_timeout(500); s=await st(pg)
-        chk('1a inside a closure: route along the closed stretch refused',s['s'] and 'follow road signs' in s['ins'] and 'Reroute refused' in s['feed'],s)
-        # b: route leaves by the shortest way (south) and stays out -> accepted
+        msg=await ev(pg,"$('aS').textContent")
+        chk('1a inside a closure: route along it refused, told to follow diversion signs',s['s'] and 'inside a road you marked closed' in msg and 'follow road signs' in s['ins'],(msg,s['ins']))
+        # b: even a short way out is not trusted while the lorry is inside
         MODE['fn']=lambda u,o:{'json':jroute([o,off(o,-400,0),DEST])}
         await ev(pg,"()=>{N.lastReroute=0;return reroute(withCourse(),'closed')}"); await pg.wait_for_timeout(500); s=await st(pg)
-        chk('1b inside a closure: shortest way out accepted',not s['s'] and await ev(pg,"N.r.coords[2][0]<N.r.coords[0][0]"),s)
-        # c: route goes out south, then comes back into the closure -> refused
-        MODE['fn']=lambda u,o:{'json':jroute([o,off(o,-150,0),off(o,-150,30),off(o,30,30),off(o,30,600),DEST])}
+        chk('1b inside a closure: short way out still held',s['s'] and 'Reroute refused' in s['feed'],s['deg'])
+        # b2: origin inside, HERE snaps the first route point outside the box: still held
+        MODE['fn']=lambda u,o:{'json':jraw([off(o,-60,0),off(o,-400,0),DEST])}
         await ev(pg,"()=>{N.lastReroute=0;return reroute(withCourse(),'closed')}"); await pg.wait_for_timeout(500); s=await st(pg)
-        chk('1c route that re-enters the closure refused',s['s'] and 'Reroute refused' in s['feed'],s)
+        chk('1b2 origin inside, first point snapped outside: still held',s['s'] and 'follow road signs' in s['ins'],s['deg'])
+        # b3: a fresh GPS fix outside the closure: the same route is accepted on the next retry, with no re-entry
+        MODE['fn']=lambda u,o:{'json':jroute([o,off(o,-400,0),DEST])}
+        await ev(pg,"N.lastReroute=Date.now()-60000"); await fix(pg,off(Q,-60,0),180); await pg.wait_for_timeout(600); s=await st(pg)
+        chk('1b3 once a fix is outside, a route that stays out is accepted',not s['s'] and 'Rerouted' in s['feed'],s)
+        # c: from outside, a route that goes into the closure is refused
+        MODE['fn']=lambda u,o:{'json':jroute([o,off(o,-100,0),off(o,-100,30),off(Qc,0,30),off(Qc,0,600),DEST])}
+        await ev(pg,"()=>{N.lastReroute=0;return reroute(withCourse(),'closed')}"); await pg.wait_for_timeout(500); s=await st(pg)
+        chk('1c route into the closure from outside refused',s['s'] and 'Reroute refused' in s['feed'],s['deg'])
+        # g: one long straight segment clips a corner of the closure by ~5 m, with no route point near it
+        g0=tuple(await ev(pg,"N.last")); Bc=off(g0,445,-555)
+        await ev(pg,"([a,b])=>{const k=boxAt([a,b],60);k.why='closed';N.closures=[k];N.avRev++}",list(Bc))
+        A=off(Bc,-445,555); C=off(Bc,555,-445)   # line through (55 m N, 55 m E) of the centre: inside the NE corner
+        MODE['fn']=lambda u,o:{'json':jraw([o,A,C])}
+        await ev(pg,"()=>{N.lastReroute=0;return reroute(withCourse(),'closed')}"); await pg.wait_for_timeout(500); s=await st(pg)
+        chk('1g segment clipping a corner between samples refused',s['s'] and 'Reroute refused' in s['feed'],s['deg'])
+        MODE['fn']=lambda u,o:{'json':jraw([o,off(Bc,-445+30,555+30),off(Bc,555+30,-445+30)])}   # same line moved ~40 m clear of the corner
+        await ev(pg,"()=>{N.lastReroute=0;return reroute(withCourse(),'closed')}"); await pg.wait_for_timeout(500); s=await st(pg)
+        chk('1g same line clear of the corner accepted',not s['s'],s['deg'])
         # d: a route that crosses a closure HERE wasn't sent (lorry 1 m outside it is fine to send, so test geometry on its own)
         far=off(Q,-2000,-2000); await fix(pg,far,200)
         await ev(pg,"([a,b])=>{const k=boxAt([a,b],60);k.why='closed';N.closures=[k];N.avRev++}",list(off(far,-300,0)))
