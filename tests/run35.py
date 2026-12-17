@@ -9,6 +9,7 @@ mine=copy.deepcopy(route); mine['routes'][0]['sections'][0]['polyline']=enc(pts_
 mine['routes'][0]['sections'][0]['actions']=[{"action":"depart","instruction":"Head north.","offset":0},{"action":"arrive","instruction":"Arrive at Bicton Arena.","offset":2}]
 mine['routes'][0]['sections'][0]['spans']=[{"offset":0,"speedLimit":13.4,"names":[{"value":"Station Road"}]}]
 mine['routes'][0]['sections'][0]['summary']={"duration":280,"length":1900}
+mine_near=copy.deepcopy(mine); mine_near['routes'][0]['sections'][0]['polyline']=enc([(50.6195,-3.4137),(50.6240,-3.4050),(50.6290,-3.4000)])
 blocked=copy.deepcopy(mine); sec=blocked['routes'][0]['sections'][0]
 sec['notices']=[{"title":"Violated vehicle restriction","code":"violatedVehicleRestriction","severity":"critical","details":[{"type":"restriction","maxHeight":300}]}]
 sec['spans']=[{"offset":0,"speedLimit":13.4,"names":[{"value":"Station Road"}]},{"offset":1,"speedLimit":13.4,"notices":[0]}]
@@ -25,11 +26,16 @@ async def mk(b):
         if 'leaflet-rotate' in u: return await r.fulfill(path='node_modules/leaflet-rotate/dist/leaflet-rotate.js')
         if 'unpkg.com/leaflet' in u: return await r.fulfill(path='node_modules/leaflet/dist/'+u.split('/')[-1])
         if 'autosuggest' in u: return await r.fulfill(json=sug)
-        if '/v8/import' in u: return await r.fulfill(json=imp if 'spans=notices' in u else {"routes":[{"sections":[{"summary":{},"notices":imp['routes'][0]['sections'][0]['notices']}]}]})
+        if '/v8/import' in u:
+            M.setdefault('imports',0); M['imports']+=1
+            if M.get('dimp'): await asyncio.sleep(M['dimp'])
+            if M.get('imp400') and 'spans=notices' in u: return await r.fulfill(status=400,json={})
+            return await r.fulfill(json=imp if 'spans=notices' in u else {"routes":[{"sections":[{"summary":{},"notices":imp['routes'][0]['sections'][0]['notices']}]}]})
         if 'router.hereapi.com' in u:
+            if M.get('drt') and 'transportMode=truck' in u: await asyncio.sleep(M['drt'])
             if 'transportMode=car' in u: return await r.fulfill(json=car2)
             if M['n400'] and 'notices' in urllib.parse.unquote(u).split('spans=')[-1].split('&')[0]: return await r.fulfill(status=400,json={})
-            if '&via=' in u: return await r.fulfill(json=blocked if M['via']=='blocked' else mine)
+            if '&via=' in u: return await r.fulfill(json=blocked if M['via']=='blocked' else mine_near if M['via']=='near' else mine)
             return await r.fulfill(json=route)
         if 'maps.hereapi.com' in u: return await r.fulfill(path=APP+'/icon-180.png')
         return await r.fulfill(status=204,body='')
@@ -48,7 +54,7 @@ async def main():
         chk('2 car-route restriction shown on the map',await pg.locator('.rl.onCar').count()>=1 and '3.0 m' in await pg.locator('.rl.onCar').first.inner_text())
         M['urls']=[]
         # long-press = Leaflet contextmenu on the planning map
-        await pg.evaluate("()=>pmap.fire('contextmenu',{latlng:L.latLng(50.6250,-3.4100)})"); await pg.wait_for_timeout(800)
+        await pg.evaluate("()=>pmap.fire('contextmenu',{latlng:L.latLng(50.6250,-3.4100)})"); await pg.wait_for_timeout(1800)
         vu=[urllib.parse.unquote(u) for u in M['urls'] if 'router.hereapi.com' in u and '&via=' in u]
         chk('3 long-press plans through the point',vu and 'via=50.62500,-3.41000!passThrough=true' in vu[0],vu[:1])
         chk('3 load not asked again',await pg.evaluate("getComputedStyle($('loadSheet')).display")=='none')
@@ -58,21 +64,21 @@ async def main():
         chk('5 via marker and bar','Going your way: via 1 point' in await pg.inner_text('#viaBar') and await pg.locator('.pinV').count()==1)
         await pg.screenshot(path='v35_via.png')
         # your way breaks a restriction: shown where, test drive only
-        M['via']='blocked'; await pg.evaluate("()=>pmap.fire('contextmenu',{latlng:L.latLng(50.6270,-3.4050)})"); await pg.wait_for_timeout(800)
+        M['via']='blocked'; await pg.evaluate("()=>pmap.fire('contextmenu',{latlng:L.latLng(50.6270,-3.4050)})"); await pg.wait_for_timeout(1800)
         lbl=await pg.inner_text('.rt>>nth=0'); msg=await pg.inner_text('#routes')
         chk('6 restricted way labelled test drive only','YOUR WAY · RESTRICTION · TEST DRIVE ONLY' in lbl and '3.0 m height limit' in msg,lbl[:70])
         chk('6 restriction marked on the map',await pg.locator('.rl:not(.onCar)').count()>=1)
         chk('6 cannot start a real drive',await pg.evaluate("canDrive(routes[selIdx])!==null"))
         await pg.screenshot(path='v35_blocked.png')
         # tap a via marker to remove it; clear removes all
-        await pg.click('#viaBar .viaRm[data-i="1"]'); await pg.wait_for_timeout(800)
+        await pg.click('#viaBar .viaRm[data-i="1"]'); await pg.wait_for_timeout(1800)
         chk('7 the ✕ button removes that via point',await pg.evaluate("planVia.length")==1 and await pg.locator('.pinV').count()==1)
-        await pg.click('#viaClear'); await pg.wait_for_timeout(800)
+        await pg.click('#viaClear'); await pg.wait_for_timeout(1800)
         chk('7 clear goes back to the normal routes',await pg.evaluate("planVia.length")==0 and not (await pg.inner_text('.rt>>nth=0')).startswith('YOUR WAY'))
         # max 3
         M['via']='ok'
         for q in [(50.621,-3.412),(50.623,-3.411),(50.625,-3.410),(50.627,-3.409)]:
-            await pg.evaluate("([a,b])=>pmap.fire('contextmenu',{latlng:L.latLng(a,b)})",list(q)); await pg.wait_for_timeout(500)
+            await pg.evaluate("([a,b])=>pmap.fire('contextmenu',{latlng:L.latLng(a,b)})",list(q)); await pg.wait_for_timeout(1700)
         chk('8 at most 3 via points',await pg.evaluate("planVia.length")==3)
         # a new destination drops the via points
         await pg.evaluate("()=>{toSel=Object.assign({},toSel,{name:'Elsewhere'})}"); await pg.click('#routeBtn'); await pg.click('#lsOk'); await pg.wait_for_timeout(800)
@@ -81,4 +87,4 @@ async def main():
         M['n400']=True; M['urls']=[]; await pg.evaluate("clearPlan()"); await plan(pg)
         chk('10 spans=notices refused: falls back and still plans',await pg.locator('.rt').count()>=1 and any('streetAttributes&' in urllib.parse.unquote(u) for u in M['urls']))
         chk('errors',not errs,errs); await ctx.close(); await b.close()
-asyncio.run(main())
+if __name__=='__main__': asyncio.run(main())
