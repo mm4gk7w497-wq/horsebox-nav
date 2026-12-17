@@ -33,6 +33,7 @@ async def mk(b):
             return await r.fulfill(json=imp if 'spans=notices' in u else {"routes":[{"sections":[{"summary":{},"notices":imp['routes'][0]['sections'][0]['notices']}]}]})
         if 'router.hereapi.com' in u:
             if M.get('drt') and 'transportMode=truck' in u: await asyncio.sleep(M['drt'])
+            if M.get('fuelfail') and 'stopDuration' in u: await asyncio.sleep(1.5); return await r.fulfill(status=500,body='x')
             if 'transportMode=car' in u: return await r.fulfill(json=car2)
             if M['n400'] and 'notices' in urllib.parse.unquote(u).split('spans=')[-1].split('&')[0]: return await r.fulfill(status=400,json={})
             if '&via=' in u: return await r.fulfill(json=blocked if M['via']=='blocked' else mine_near if M['via']=='near' else mine)

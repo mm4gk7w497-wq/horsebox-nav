@@ -551,6 +551,8 @@ async function suggest(q,at,signal){
 function truckReady(){const t=S.truck;return t.h>0&&t.w>0&&t.l>0&&t.gross>0;}
 function profileNow(){const t=S.truck,p=S.prefs;return{h:t.h,w:t.w,l:t.l,axles:Math.round(t.axles||2),gross:Math.round(t.gross),cur:Math.round(t.cur||t.gross),horses:t.horses||0,limiter:t.limiter>0?Math.round(t.limiter):null,
   turns:!!p.turns,uturns:!!p.uturns,dirt:!!p.dirt,ferry:!!p.ferry,tunnel:!!p.tunnel,motorway:!!p.motorway};}
+// everything the confirmed load depends on: routing profile, current weight and the inputs of its estimate
+function loadSig(){const t=S.truck;return JSON.stringify([profileKey(),t.empty,t.horseKg,t.horses,(t.aboard||[]).slice().sort(),t.extras,!!t.curManual,(S.horses||[]).map(h=>[h.id,h.kg])]);}
 function profileKey(pr){pr=pr||profileNow();return [pr.h,pr.w,pr.l,pr.axles,pr.gross,pr.cur,pr.limiter||0,pr.turns,pr.uturns,pr.dirt,pr.ferry,pr.tunnel,pr.motorway].join('|');}
 function truckParams(full,pr){
   const t=pr||profileNow(),p=t,q=[];
@@ -707,7 +709,7 @@ async function setFuelStop(stop){if(!routes.length||!routes.to)return;const my=+
     if(stop&&keep.base&&rs[0]){stop.extraMin=Math.max(0,Math.round((rs[0].dur-keep.base.dur)/60));stop.extraM=Math.max(0,rs[0].len-keep.base.len);}
     fuelPending=null;fuelStop=stop;routes=rs;Object.assign(routes,keep);selIdx=0;drawRoutes();
     toast(stop?'Fuel stop added: '+stop.name:'Fuel stop removed',2500);}
-  catch(e){if(my!==fsGen)return;fuelPending=null;drawRoutes(true);toast(e.message.indexOf('previous route')>0?e.message:'Couldn\'t change the fuel stop ('+e.message+'). Your previous route is kept.',5000);}}
+  catch(e){if(my!==fsGen||gen!==planGen||!routes.length){if(my===fsGen)fuelPending=null;return;}fuelPending=null;drawRoutes(true);toast(e.message.indexOf('previous route')>0?e.message:'Couldn\'t change the fuel stop ('+e.message+'). Your previous route is kept.',5000);}}
 function fuelFresh(j){return !!(j&&j.updated&&(Date.now()-Date.parse(j.updated))<48*3600e3);}
 function drawDriveFuel(r){if(dFuel){dmap.removeLayer(dFuel);dFuel=null;}if(!fuelData||!fuelFresh(fuelData.j))return;
   const list=fuelAlong(r,fuelData.j,1000).sort((a,b)=>a.dz.p-b.dz.p).slice(0,8);dFuel=L.layerGroup(list.map(x=>L.marker([x.st.lat,x.st.lng],{icon:L.divIcon({className:'',html:'<div style="background:#0E1116;color:#FFB020;border:2px solid #FFB020;border-radius:8px;padding:1px 5px;font:700 13px system-ui;white-space:nowrap">⛽ '+x.dz.p.toFixed(1)+'</div>',iconSize:[64,24],iconAnchor:[32,12]})}))).addTo(dmap);}
@@ -786,7 +788,7 @@ function restorePlan(){
   $('useSaved').onclick=()=>useSavedPlan(p);
 }
 function useSavedPlan(p){
-  try{p.r.actions.forEach(a=>a.said={});routes=[p.r];routes.to=p.to;routes.from=p.from;routes.comp=p.comp;routes.avoids=p.avoids;selIdx=0;carSum=null;toSel=p.to;compTarget=p.comp;fuelStop=p.stop||null;$('toIn').value=p.to?p.to.name:'';planVia=(p.via||[]).slice();planVia.to=toSel;
+  try{p.r.actions.forEach(a=>a.said={});routes=[p.r];routes.to=p.to;routes.from=p.from;routes.comp=p.comp;routes.avoids=p.avoids;selIdx=0;carSum=null;toSel=p.to;compTarget=p.comp;fuelStop=p.stop||null;$('toIn').value=p.to?p.to.name:'';planVia=(p.via||[]).slice();planVia.to=toSel;loadOk=null;cmpCache=null;
     drawRoutes();['startBtn','simBtn','clearBtn'].forEach(id=>$(id).style.display='flex');
     const n=$('savedNote');n.textContent='Using the saved route from '+fmtClock(new Date(p.at))+'. Traffic and restrictions may be out of date.';n.style.display='block';}catch(e){}
 }
@@ -798,8 +800,11 @@ function restrLabel(n){const w=v=>{v=typeof v==='object'&&v?v.value:v;return v?(
 // approximate places of notices along a section: the middle of each span that carries one (every separate stretch kept,
 // nearby duplicates of the same label merged, indices checked). HERE's span offsets are section-local.
 function spanMarks(sec,pl,want){const sp=sec.spans||[],ns=sec.notices||[],out=[];
-  for(let j=0;j<sp.length;j++){const a=sp[j].offset|0,b=j+1<sp.length?(sp[j+1].offset|0):pl.length-1;if(a<0||a>=pl.length)continue;
-    for(const k of(sp[j].notices||[])){if(!Number.isInteger(k)||k<0||k>=ns.length||!want(ns[k]))continue;const i=Math.max(a,Math.min(pl.length-1,Math.round((a+Math.max(a,b))/2))),p=pl[i],label=restrLabel(ns[k]);
+  for(let j=0;j<sp.length;j++){const a=sp[j].offset,nx=j+1<sp.length?sp[j+1].offset:pl.length-1;if(!Number.isInteger(a)||a<0||a>=pl.length)continue;const b=Number.isInteger(nx)&&nx>=a&&nx<pl.length?nx:a;
+    for(const k of(sp[j].notices||[])){if(!Number.isInteger(k)||k<0||k>=ns.length||!want(ns[k]))continue;
+      // turn restrictions and gates apply where the span ends; other restrictions somewhere along it (middle shown)
+      const atEnd=/turn|gate/i.test((ns[k].code||'')+' '+(ns[k].title||'')+' '+JSON.stringify(ns[k].details||[]));
+      const i=atEnd?b:Math.round((a+b)/2),p=pl[i],label=restrLabel(ns[k]);
       if(!out.some(o=>o.label===label&&hav(o.p,p)<60))out.push({i,p,label});}}
   return out;}
 function parseRoute(r){
@@ -893,10 +898,10 @@ function renderViaBar(){const b=$('viaBar');if(!b)return;const has=routes&&route
   else if(has&&!N){b.style.display='block';b.innerHTML='<span class="mut">Not the way you\'d go? Long-press the map on the road you want, and the route goes through it.</span>';}
   else b.style.display='none';}
 // remove the planned route right away: nothing old can be started, saved or redrawn while the new one is worked out
-function dropPlan(bump){if(bump)planGen++;routes=[];selIdx=0;carSum=null;fuelPending=null;delete S.plan;save();if(pmap){pLayers.forEach(l=>pmap.removeLayer(l));}pLayers=[];
+function dropPlan(bump){if(bump)planGen++;fsGen++;routes=[];selIdx=0;carSum=null;fuelPending=null;$('fuelBox').style.display='none';delete S.plan;save();if(pmap){pLayers.forEach(l=>pmap.removeLayer(l));}pLayers=[];
   $('routes').innerHTML='';['startBtn','simBtn','favBtn','clearBtn','remBtn'].forEach(id=>$(id).style.display='none');$('readyBox').style.display='none';
   $('v-plan').classList.remove('hasRoute');document.documentElement.classList.remove('hasroute');renderSum();updateReady();renderViaBar();}
-function editVia(fn){if(N)return;fn();planVia.to=toSel;dropPlan(true);clearTimeout(viaT);viaT=setTimeout(()=>{viaT=null;if(toSel)planRoute(true);},1200);drawVia();}
+function editVia(fn){if(N)return;fn();planVia.to=toSel;dropPlan(true);clearTimeout(viaT);viaT=setTimeout(function go(){if(planRunning||loadAsking){viaT=setTimeout(go,600);return;}viaT=null;if(toSel)planRoute(true);},1200);drawVia();}
 function addVia(ll){if(N)return;
   if(!toSel||!(routes.length||viaT||planVia.length)){toast('Find a lorry route first, then long-press the map on the road you want.',4500);return;}
   if(planVia.length>=3){toast('Up to 3 via points. Remove one with the ✕ buttons under the map.',3500);return;}
@@ -1013,7 +1018,10 @@ function renderFavs(){
   $('addShowChip').onclick=()=>{show('shows');$('newCompBtn').onclick();};
 }
 function addRecent(t){if(!t||t.venueId||t.name==='Home'||t.name==='My location')return;S.recents=[{name:t.name,lat:t.lat,lng:t.lng}].concat((S.recents||[]).filter(r=>r.name!==t.name)).slice(0,5);save();renderFavs();}
+let loadAsking=false;
 async function planRoute(viaOnly){
+  if(loadAsking)return; // the load sheet is already open for a plan: answer it first
+  clearTimeout(viaT);viaT=null; // an explicit plan takes over a queued via replan
   const gen=++planGen,live=()=>{if(gen!==planGen)throw new Error(STALE);};planRunning++;
   $('planErr').textContent='';$('routes').innerHTML='';$('startBtn').style.display=$('simBtn').style.display=$('favBtn').style.display=$('clearBtn').style.display=$('remBtn').style.display='none';
   const btn=$('routeBtn');btn.disabled=true;btn.textContent='Finding route…';
@@ -1021,11 +1029,11 @@ async function planRoute(viaOnly){
     if(!toSel)throw new Error('Pick a destination from the list.');
     if(!truckReady())throw new Error('Enter your horsebox height, width and length on the Truck tab first.');
     // the load is asked again unless this is only a via edit of the same trip, with the same truck and load, confirmed in the last hour
-    const sameTrip=viaOnly===true&&loadOk&&loadOk.to===toSel&&loadOk.key===profileKey()&&Date.now()-loadOk.at<3600e3&&!loadProblem(S.truck.cur);
-    if(isLand()){renderTrip();const pb=loadProblem(S.truck.cur);if(pb)throw new Error(pb);S.truck.confirmedAt=Date.now();save();loadOk={to:toSel,key:profileKey(),at:Date.now()};}
+    const sameTrip=viaOnly===true&&loadOk&&loadOk.to===toSel&&loadOk.key===loadSig()&&Date.now()-loadOk.at<3600e3&&!loadProblem(S.truck.cur);
+    if(isLand()){renderTrip();const pb=loadProblem(S.truck.cur);if(pb)throw new Error(pb);S.truck.confirmedAt=Date.now();save();loadOk={to:toSel,key:loadSig(),at:Date.now()};}
     else if(sameTrip){/* same trip and load: no need to ask again */}
-    else if(!await confirmLoad(toSel.name)){planRunning--;if(!planRunning){btn.disabled=false;btn.textContent='Find lorry route';}renderViaBar();return;}
-    else{S.truck.confirmedAt=Date.now();save();loadOk={to:toSel,key:profileKey(),at:Date.now()};}
+    else if(!await (async()=>{loadAsking=true;try{return await confirmLoad(toSel.name);}finally{loadAsking=false;}})()){planRunning--;if(!planRunning){btn.disabled=false;btn.textContent='Find lorry route';}renderViaBar();return;}
+    else{S.truck.confirmedAt=Date.now();save();loadOk={to:toSel,key:loadSig(),at:Date.now()};}
     if(viaOnly!==true)dropPlan(false);
     if(planVia.length&&planVia.to!==toSel){planVia=[];drawVia();}
     live();const want={to:toSel,from:fromSel,dv:$('depIn').value,mode:timeMode,rmode:S.prefs.rmode};
@@ -1389,7 +1397,7 @@ function invalidateRoute(){
   $('planErr').textContent='Trip changed. Tap Find lorry route to plan it again.';renderViaBar();
 }
 function clearPlan(){
-  loadOk=null;cmpCache=null;clearVia();
+  loadOk=null;cmpCache=null;clearVia();fsGen++;fuelPending=null;
   fuelStop=null;$('fuelBox').style.display='none';$('offBox').style.display='none';$('readyBox').style.display='none';routes=[];selIdx=0;compTarget=null;carSum=null;toSel=null;fromSel=null;S.last=null;save();
   if(pmap){pLayers.forEach(l=>pmap.removeLayer(l));}pLayers=[];
   if(dmap&&dRoute){dmap.removeLayer(dRoute);dRoute=null;}
@@ -1417,6 +1425,7 @@ function truckLine(){const t=S.truck;$('truckLine').innerHTML=truckReady()?esc(t
   const rb=$('readyBar');if(rb)updateReady();if(typeof renderTruckCard==='function'&&$('truckCard'))renderTruckCard();}
 
 $('saveTruck').onclick=()=>{
+  loadOk=null;cmpCache=null; // truck details changed: the load is confirmed again before the next plan
   const errs=[];const num=(id,min,max,label,opt)=>{const raw=$(id).value.trim();if(raw===''){if(!opt)errs.push(label+' is missing');return null;}const v=parseFloat(raw);if(isNaN(v)||v<min||v>max){errs.push(label+' must be '+min+'–'+max);return null;}return v;};
   const h=num('tH',1.5,5,'Height (m)'),w=num('tW',1.5,3.5,'Width (m)'),l=num('tL',3,20,'Length (m)'),a=num('tA',2,6,'Axles'),g=num('tG',1000,44000,'Max gross weight (kg)'),e=num('tE',500,44000,'Empty weight (kg)',true),hw=num('tHW',100,1200,'Average horse (kg)',true),lm=num('tLim',30,90,'Speed limiter (mph)',true);
   if(e!=null&&g!=null&&e>=g)errs.push('Empty weight must be less than max gross weight');
@@ -1752,7 +1761,7 @@ function renderHorses(){const L=S.horses||[];
 $('hAdd').onclick=()=>{const n=$('hName').value.trim(),kg=parseFloat($('hKg').value);
   if(!n){toast('Type the horse\'s name.');return;}if(isNaN(kg)||kg<100||kg>1200){toast('Horse weight must be 100–1200 kg.');return;}
   S.horses=S.horses||[];if(S.horses.some(z=>z.name.toLowerCase()===n.toLowerCase())){toast(n+' is already on the list.');return;}
-  S.horses.push({id:'h'+Date.now().toString(36),name:n,kg:Math.round(kg)});save();$('hName').value='';$('hKg').value='';renderHorses();toast(n+' added',1500);};
+  S.horses.push({id:'h'+Date.now().toString(36),name:n,kg:Math.round(kg)});loadOk=null;save();$('hName').value='';$('hKg').value='';renderHorses();toast(n+' added',1500);};
 /* ---------- day / night ---------- */
 function sunElev(d,lat,lng){const rad=Math.PI/180,J=d/864e5+2440587.5-2451545,M=(357.5291+0.98560028*J)*rad,C=(1.9148*Math.sin(M)+0.02*Math.sin(2*M)+0.0003*Math.sin(3*M))*rad,Lm=M+C+(102.9372*rad)+Math.PI,dec=Math.asin(Math.sin(Lm)*Math.sin(23.44*rad));
   const T=J/36525,L0=(280.46646+36000.76983*T)%360,ra=Math.atan2(Math.cos(23.44*rad)*Math.sin(Lm),Math.cos(Lm))/rad,gmst=(280.46061837+360.98564736629*J)%360,H=(gmst+lng-ra)*rad;

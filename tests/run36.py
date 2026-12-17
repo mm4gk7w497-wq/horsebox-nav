@@ -61,7 +61,7 @@ async def main():
         v=vurls(); st=await pg.evaluate("({mine:!!routes[0].mine,fp:fuelPending,stop:!!fuelStop})")
         chk('F fuel stop with via points keeps your way',st['mine'] and st['fp'] is None and st['stop'] and v and 'stopDuration=600' in v[-1],st)
         # G: plan changes while the fuel request is out: fuelPending not left stuck
-        M['drt']=1.5; await pg.evaluate("setFuelStop(null)"); await pg.wait_for_timeout(200); await lp(pg,50.627,-3.404,200); await pg.wait_for_timeout(5000); M['drt']=0
+        M['drt']=1.5; await pg.evaluate("()=>{setFuelStop(null);}"); await pg.wait_for_timeout(200); await lp(pg,50.627,-3.404,200); await pg.wait_for_timeout(5000); M['drt']=0
         chk('G fuel change overtaken by a via edit: not stuck',await pg.evaluate("fuelPending===null&&routes.length>0&&!!routes[0].mine"))
         # H: saved plan keeps the via points
         r=await pg.evaluate("(()=>{savePlan();const p=JSON.parse(JSON.stringify(S.plan));planVia=[];useSavedPlan(p);return [p.via.length,document.querySelector('.rt').textContent.slice(0,40)]})()")
