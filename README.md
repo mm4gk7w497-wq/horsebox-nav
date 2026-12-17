@@ -76,6 +76,10 @@ Re-routes while you're driving are always allowed. You can change the free amoun
   - A lower limit shown on road signs always applies.
   - Source: gov.uk/speed-limits.
 - **If a re-route fails or every route has a restriction**, the app stops giving turn instructions and says **follow road signs**. It keeps trying, and resumes when a lorry route is found or you're back on the route.
+- **Road closed button:** HERE doesn't always know about a closure (police closures often appear late or not at all). If the road ahead is closed, tap **Road closed** next to **End**, ideally at the closure or diversion sign. The app avoids the next few hundred metres of that road for the rest of the drive and finds a lorry route round it. If it still sends you there, tap it again. A roadworks or accident alert also has a **Road closed? Avoid it** button.
+- **Re-routes go forward:** a new route starts in the direction you're driving, so it doesn't ask you to turn round.
+- **Following your way:** if you leave the route, it re-routes. If you ignore the new route too, it says **Following your way**, stops sending you back down the road you turned away from, and re-routes less often (after 45 s, then 90 s) until you're back on a route.
+- **Traffic alerts:** closures, accidents and roadworks ahead are checked every 90 seconds while driving (inside the free traffic allowance). Each one is announced once, even after a re-route.
 
 ## 6. Shows tab
 1. Tap **Set home here** at the yard.

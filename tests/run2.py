@@ -1,4 +1,5 @@
 import os; APP=os.environ.get('APP_DIR',os.path.abspath(os.path.join(os.path.dirname(__file__),'..')))
+import datetime; FUT=(datetime.date.today()+datetime.timedelta(days=10)).isoformat()  # future date: fixed dates expire
 import asyncio,re
 exec(open('run.py').read().split('async def main')[0])
 async def main():
@@ -24,7 +25,7 @@ async def main():
         await pg.click('#newCompBtn')
         await pg.select_option('#cVenue','new')
         await pg.fill('#cVenueIn','Bicton'); await pg.wait_for_selector('#cVenueSug button'); await pg.click('#cVenueSug button')
-        await pg.fill('#cDate','2026-12-05'); await pg.fill('#cTime','10:30')
+        await pg.fill('#cDate',FUT); await pg.fill('#cTime','10:30')
         await pg.click('#calcBtn'); await pg.click('#lsOk'); await pg.wait_for_selector('.leave')
         print('RESULT:',(await pg.inner_text('#compResult')).replace('\n',' | '))
         await pg.screenshot(path='comp_calc.png',full_page=True)

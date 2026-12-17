@@ -156,6 +156,7 @@ html.land .sheet{right:auto;width:340px;border-radius:0 24px 0 0;padding-left:ca
 .fab button{width:50px;height:50px;border-radius:25px;border:1px solid var(--line);background:var(--card);color:var(--txt);display:flex;align-items:center;justify-content:center}
 .fab svg{width:22px;height:22px}
 .sheet{position:absolute;left:0;right:0;bottom:0;background:var(--bg);border-radius:24px 24px 0 0;padding:14px 18px calc(var(--sab) + var(--badge) + 8px);z-index:500}
+.closeb{height:46px;padding:0 14px;border-radius:23px;background:#3A2C0A;color:#FFB020;font-weight:700;border:none}html.day .closeb{background:#FCE9C2;color:#7A4D00}
 .endb{height:46px;padding:0 18px;border-radius:23px;background:#2A1414;color:var(--badt);font-weight:700;border:none}
 .car{width:44px;height:44px;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}
 .car svg{width:40px;height:40px;transition:transform .4s}
@@ -377,7 +378,7 @@ textarea{background:var(--in);border:1px solid var(--line);border-radius:10px;pa
   <div class="sheet">
     <div class="row">
       <div><div class="row" style="justify-content:flex-start;gap:8px;align-items:baseline"><span class="big" style="color:var(--acc)" id="eta">--:--</span><span style="color:var(--sub)" id="rem"></span></div><div class="small mut" id="road"></div></div>
-      <button class="endb" id="endBtn">End</button>
+      <div style="display:flex;gap:8px;flex:0 0 auto"><button class="closeb" id="closedBtn" aria-label="The road ahead is closed. Find a way round">Road closed</button><button class="endb" id="endBtn">End</button></div>
     </div>
     <div class="chips" id="dChips"></div>
   </div>
@@ -517,12 +518,33 @@ function truckParams(full,pr){
   if(av.length)q.push('avoid[features]='+av.join(','));
   return q;
 }
+/* ---------- avoid areas (roads the driver says are closed or chose not to take) ---------- */
+function avoidQ(){if(!N||!N.avoid||!N.avoid.length)return '';return '&avoid[areas]='+N.avoid.map(b=>'bbox:'+[b.w,b.s,b.e,b.n].map(v=>v.toFixed(5)).join(',')).join('|');}
+function ptAlong(r,d){d=Math.max(0,Math.min(r.total,d));let i=0;while(i<r.cum.length-2&&r.cum[i+1]<d)i++;const seg=(r.cum[i+1]-r.cum[i])||1,t=(d-r.cum[i])/seg,a=r.coords[i],b=r.coords[i+1]||a;return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];}
+function boxAt(p,m){const dl=m/111320,dg=m/(111320*Math.cos(p[0]*Math.PI/180));return{s:p[0]-dl,n:p[0]+dl,w:p[1]-dg,e:p[1]+dg,c:p};}
+function inBox(p,b){return p&&p[0]>=b.s&&p[0]<=b.n&&p[1]>=b.w&&p[1]<=b.e;}
+function addAvoid(p,m,why){if(!N)return false;const cur=N.last||N.shown;const b=boxAt(p,m);if(cur&&(inBox(cur,b)||hav(cur,p)<m+40))return false;
+  if(N.to&&inBox([N.to.lat,N.to.lng],b))return false;b.why=why;N.avoid=N.avoid||[];N.avoid.push(b);if(N.avoid.length>8)N.avoid.shift();return true;}
+// current position with the direction of travel, so a new route carries on ahead instead of turning round
+function withCourse(p){p=p||N.last||N.shown;if(!p)return p;return (N.spd||0)>3&&N.heading!=null?[p[0],p[1],N.heading]:[p[0],p[1]];}
+// "Road closed" button (or an alert's Avoid button): avoid the road ahead and find a way round
+function markClosed(at){
+  if(!N||!N.r)return;const r=N.r;
+  const ds=at!=null?[at,at+150]:[N.along+150,N.along+350];
+  let n=0;ds.forEach(d=>{if(d<=r.total&&addAvoid(ptAlong(r,d),60,'closed'))n++;});
+  if(!n&&addAvoid(ptAlong(r,Math.min(r.total,(at!=null?at:N.along)+250)),60,'closed'))n++;
+  if(!n){toast('Too close to mark. Follow the diversion signs, the route will update when you leave this road.',5000);return;}
+  N.closedAt=ds[0];N.devStreak=0;
+  logA('bad','Road closed (you marked it)','Avoiding the road ahead and finding a lorry route round it');
+  N.lastReroute=0;reroute(withCourse(),'closed');
+}
 async function getRoutes(from,to,dep,alts,pr,via,stop){
   if(!S.apiKey)throw new Error('Add your HERE API key on the Truck tab first.');
   if(!truckReady())throw new Error('Enter your horsebox height, width and length on the Truck tab first, so routes can be checked against them.');
   pr=pr||profileNow();const bad=validateProfile(pr);if(bad)throw new Error(bad);
-  const base='https://router.hereapi.com/v8/routes?origin='+from[0]+','+from[1]+'&destination='+to[0]+','+to[1]+'&transportMode=truck&routingMode='+(S.prefs.rmode==='short'?'short':'fast')+'&apiKey='+encodeURIComponent(S.apiKey);
-  const depQ=(dep?'&departureTime='+encodeURIComponent(dep):'')+(via||[]).map(v=>'&via='+v[0].toFixed(5)+','+v[1].toFixed(5)+'!passThrough=true').join('')+(stop?'&via='+stop.lat.toFixed(5)+','+stop.lng.toFixed(5)+'!stopDuration=600':'');
+  const org=from[0]+','+from[1]+(from[2]!=null&&isFinite(from[2])?';course='+Math.round(from[2]):'');
+  const base='https://router.hereapi.com/v8/routes?origin='+org+'&destination='+to[0]+','+to[1]+'&transportMode=truck&routingMode='+(S.prefs.rmode==='short'?'short':'fast')+'&apiKey='+encodeURIComponent(S.apiKey);
+  const depQ=avoidQ()+(dep?'&departureTime='+encodeURIComponent(dep):'')+(via||[]).map(v=>'&via='+v[0].toFixed(5)+','+v[1].toFixed(5)+'!passThrough=true').join('')+(stop?'&via='+stop.lat.toFixed(5)+','+stop.lng.toFixed(5)+'!stopDuration=600':'');
   const sm=S.prefs.rmode==='smooth'&&!via;if(sm)alts=3;if(via)alts=0;const altQ=alts?'&alternatives='+(alts===3?3:2):'';
   const fullSA='&return=polyline,summary,actions,instructions,incidents&spans=names,routeNumbers,speedLimit,incidents,streetAttributes&lang=en-GB&units=imperial'+altQ+'&'+truckParams(true,pr).join('&');
   const full='&return=polyline,summary,actions,instructions,incidents&spans=names,routeNumbers,speedLimit,incidents&lang=en-GB&units=imperial'+altQ+'&'+truckParams(true,pr).join('&');
@@ -759,7 +781,7 @@ function startPlanGps(){
 function stopPlanGps(){if(pWatch!=null){navigator.geolocation.clearWatch(pWatch);pWatch=null;}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')startPlanGps();else stopPlanGps();});
 /* ---------- live traffic ---------- */
-let trafT=null;
+let trafT=null,incT=null;
 const INC_LABEL={accident:'Accident',congestion:'Queue',construction:'Roadworks',disabledVehicle:'Broken-down vehicle',laneRestriction:'Lane closed',roadClosure:'Road closed',roadHazard:'Hazard',plannedEvent:'Event',weather:'Weather',massTransit:'Public transport',other:'Incident'};
 function txt(v){return v==null?'':typeof v==='string'?v:(v.value||'');}
 function normInc(x,offset){
@@ -803,16 +825,21 @@ async function checkIncidents(){
 async function checkFaster(){
   if(!N||!N.last||N.sim||!S.prefs.traffic||N.rerouting||overFree('truck'))return;
   const sid=N.id,rev=N.r;
-  const rs=await getRoutes(N.last,[N.to.lat,N.to.lng],null,false,N.profile,null,N.stop&&!N.stop.done?N.stop:null);if(!N||N.id!==sid||N.r!==rev)return;const nr=rs[0];
+  const rs=await getRoutes(withCourse(N.last),[N.to.lat,N.to.lng],null,false,N.profile,null,N.stop&&!N.stop.done?N.stop:null);if(!N||N.id!==sid||N.r!==rev)return;const nr=rs.find(x=>!x.critical);if(!nr)return;
   const remS=N.r.dur*(N.r.total?Math.max(0,N.r.total-N.along)/N.r.total:0),save=Math.round((remS-nr.dur)/60);
   if(save>=5&&save>N.offerDeclinedS+2&&!nr.notices.some(n=>n.severity==='critical')){
     speak('Faster route available. It saves '+save+' minutes.');logA('info','Faster route found','Saves '+save+' min');
     showAlert('warn','Faster route · saves '+save+' min','Traffic has built up on your current route. The new one is also checked for your lorry.',30000,[
-      {label:'Switch',fn:()=>{if(!N||N.id!==sid||N.r!==rev)return;nr.actions.forEach(a=>a.said={});N.r=nr;N.idx=0;N.along=0;N.incidents=(nr.incidents||[]).filter(x=>x.at!=null);dRoute.setLatLngs(nr.coords);N.reroutes++;logA('info','Switched route','Saved '+save+' min');speak('Route changed.');update();}},
+      {label:'Switch',fn:()=>{if(!N||N.id!==sid||N.r!==rev)return;nr.actions.forEach(a=>a.said={});N.r=nr;N.idx=0;N.along=0;N.incidents=freshIncidents(nr);dRoute.setLatLngs(nr.coords);N.reroutes++;logA('info','Switched route','Saved '+save+' min');speak('Route changed.');update();}},
       {label:'Keep my route',fn:()=>{N.offerDeclinedS=save;}}]);
   }
 }
-async function liveCheck(){try{await checkIncidents();}catch(e){}try{await checkFaster();}catch(e){}if(N)update();}
+async function liveCheck(){try{await checkFaster();}catch(e){}if(N)update();}
+async function incCheck(){try{await checkIncidents();}catch(e){}if(N)update();}
+// each incident is announced once per drive, even after a reroute gives it a new route
+function incKey(x,r){const k=[];if(x.id)k.push('i:'+x.id);if(r&&x.at!=null){const p=ptAlong(r,x.at);k.push('p:'+x.label+'|'+Math.round(p[0]*400)+','+Math.round(p[1]*400));}return k;}
+function incSaid(x,r){return N&&N.saidInc&&incKey(x,r).some(k=>N.saidInc.has(k));}
+function freshIncidents(r){return(r.incidents||[]).filter(x=>x.at!=null).map(x=>{const y=Object.assign({},x);if(incSaid(y,r))y.said=1;return y;});}
 const osmCss=document.createElement('style');osmCss.textContent='.osm{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9)}';document.head.appendChild(osmCss);
 
 /* ---------- plan view ---------- */
@@ -984,7 +1011,7 @@ function startDrive(sim){
   stopPlanGps();
   speak(sim?'Starting test drive.':'Starting route to '+routes.to.name+'.');
   N={r,to:routes.to,idx:0,along:0,offCount:0,lastReroute:0,started:Date.now(),driven:0,last:null,lastSpd:null,lastT:null,harsh:0,reroutes:0,sim:!!sim,welfareNext:S.welfareH>0?Date.now()+S.welfareH*3600e3:Infinity,noticeSaid:false,arrived:false,follow:true,comp:routes.comp||null,noteShown:false,incidents:(r.incidents||[]).filter(x=>x.at!=null).map(x=>Object.assign({},x)),offerDeclinedS:0,
-    id:uid(),profile:r.profile||profileNow(),stop:fuelStop?Object.assign({},fuelStop,{done:false}):null,rerouting:false,degraded:null,weak:false,lastFixAt:Date.now()};
+    id:uid(),avoid:[],saidInc:new Set(),devStreak:0,onCount:0,profile:r.profile||profileNow(),stop:fuelStop?Object.assign({},fuelStop,{done:false}):null,rerouting:false,degraded:null,weak:false,lastFixAt:Date.now()};
   S.feed=[];logA('info','Drive started','To '+routes.to.name+' · '+fmtDist(r.len)+' · '+fmtDur(r.dur));
   r.notices.forEach(n=>logA(n.severity==='critical'?'bad':'warn',n.severity==='critical'?'Route restriction':'Route note',n.title||n.code));
   $('drive').classList.add('on');
@@ -994,7 +1021,7 @@ function startDrive(sim){
   N.heading=r.coords.length>1?bearing(r.coords[0],r.coords[1]):0;N.shown=r.coords[0];r.actions.forEach(a=>a.said={});updateReady();
   if(offlineFor(r)&&dmap._hbTiles&&!/hereapi/.test(dmap._hbTiles._url||''))swapTiles(dmap,dmap._hbTiles);
   dmap.invalidateSize();dmap.setView(r.coords[0],17);syncTraffic(dmap);setTimeout(()=>placeCar(true),80);
-  clearInterval(trafT);if(!sim){trafT=setInterval(liveCheck,300000);setTimeout(()=>{checkIncidents().catch(()=>{});},15000);}
+  clearInterval(trafT);clearInterval(incT);if(!sim){trafT=setInterval(liveCheck,300000);incT=setInterval(incCheck,90000);setTimeout(incCheck,15000);}
   setTimeout(()=>{dmap.invalidateSize();layoutDrive();},60);
   renderChips();
   const crit=r.notices.filter(n=>n.severity==='critical');
@@ -1038,7 +1065,7 @@ function onPos(pos){
   const acc=c.accuracy||0;N.weak=acc>50;N.acc=acc;
   if(N.weak){gpsState();return;}
   const m=findOnRoute(p);
-  if(m.off>50){N.offCount++;}else{N.offCount=0;N.idx=m.idx;N.along=(m.along<N.along-250)?m.along:Math.max(N.along,m.along);}
+  if(m.off>50){N.offCount++;N.onCount=0;}else{N.offCount=0;N.onCount=(N.onCount||0)+1;if(N.onCount>=15)N.devStreak=0;N.idx=m.idx;N.along=(m.along<N.along-250)?m.along:Math.max(N.along,m.along);}
   // where to draw the arrow: on the road when we're on the route, otherwise the raw GPS point
   const onRoad=m.off<30&&N.offCount===0&&m.along>=N.along-5;
   const shown=onRoad?m.pt:p;
@@ -1054,9 +1081,9 @@ function onPos(pos){
   if(N.suspended){
     if(N.suspended.reason==='off'){N.backCount=onRoad?(N.backCount||0)+1:0;if(N.backCount>=3){N.suspended=null;N.degraded=null;N.backCount=0;speak('Back on route.');logA('info','Back on route','Guidance resumed');}}
     else if(N.suspended.until!=null&&N.along>N.suspended.until+50){N.suspended=null;N.degraded=null;speak('Guidance resumed.');}
-    else if(now-N.lastReroute>20000&&!N.sim){reroute(p,N.suspended.reason==='closed'?'closed':undefined);}
+    else if(now-N.lastReroute>rerouteGap()&&!N.sim){reroute(withCourse(p),N.suspended.reason==='closed'?'closed':undefined);}
   }
-  if(N.offCount>=3&&now-N.lastReroute>20000&&!N.sim){reroute(p);}
+  if(N.offCount>=3&&now-N.lastReroute>rerouteGap()&&!N.sim){reroute(withCourse(p));}
   update();
 }
 let gpsT=null;
@@ -1068,17 +1095,24 @@ function gpsState(){
   if(!lost)N.lostSaid=0;
   renderChips();
 }
+function rerouteGap(){const s=N&&N.devStreak||0;return s>=3?90000:s>=2?45000:20000;}
 async function reroute(p,why){
   if(!N||N.rerouting)return;
   const sid=N.id;N.rerouting=true;N.lastReroute=Date.now();N.offCount=0;
-  speak(why?'Road closed ahead. Finding a way round.':'Rerouting.');showAlert('warn',why?'Road closed ahead':'Rerouting',why?'Finding a lorry route round the closure…':'You left the route. Finding a new lorry route…',why?8000:5000);
+  let yours=false;
+  if(!why){const quick=N.lastDevAt&&Date.now()-N.lastDevAt<180000;N.devStreak=quick?(N.devStreak||0)+1:1;N.lastDevAt=Date.now();
+    // the driver has ignored the route again: stop sending them back down the road they turned away from
+    if(N.devStreak>=2&&N.r){yours=addAvoid(ptAlong(N.r,N.along+120),45,'skipped');}}
+  if(why)speak('Road closed ahead. Finding a way round.');else if(yours&&N.devStreak===2)speak('OK. Following your way.');else speak('Rerouting.');
+  showAlert('warn',why?'Road closed ahead':yours?'Following your way':'Rerouting',why?'Finding a lorry route round the closure…':yours?'Finding a lorry route from the road you are on, without sending you back.':'You left the route. Finding a new lorry route…',why?8000:5000);
   const stop=N.stop&&!N.stop.done?N.stop:null;
-  try{const rs=await getRoutes(p,[N.to.lat,N.to.lng],null,true,N.profile,null,stop);
+  try{let rs=await getRoutes(p,[N.to.lat,N.to.lng],null,true,N.profile,null,stop);
     if(!N||N.id!==sid)return;
-    const r=rs.find(x=>!x.critical);
+    let r=rs.find(x=>!x.critical);
+    if(!r&&N.avoid.some(b=>b.why==='skipped')){N.avoid=N.avoid.filter(b=>b.why!=='skipped');rs=await getRoutes(p,[N.to.lat,N.to.lng],null,true,N.profile,null,stop);if(!N||N.id!==sid)return;r=rs.find(x=>!x.critical);}
     if(!r){N.suspended={reason:why?'closed':'off',until:why&&N.closedAt?N.closedAt:null};N.degraded='No restriction-free route found';showAlert('bad','No lorry route found from here','Every route HERE found has a restriction for your lorry. Stop when safe and check the road signs.',60000);speak('Warning. No lorry route found from here. Stop when it is safe.');logA('bad','Reroute refused','All routes found had a restriction');renderChips();return;}
     N.r=r;N.idx=0;N.along=0;N.reroutes++;N.degraded=null;N.suspended=null;r.actions.forEach(a=>a.said={});setTimeout(()=>{if(N)update();},0);
-    dRoute.setLatLngs(r.coords);N.incidents=(r.incidents||[]).filter(x=>x.at!=null);logA('info','Rerouted','New lorry route · '+fmtDur(r.dur)+' left');renderChips();
+    dRoute.setLatLngs(r.coords);N.incidents=freshIncidents(r);logA('info','Rerouted','New lorry route · '+fmtDur(r.dur)+' left');renderChips();
   }catch(e){if(!N||N.id!==sid)return;N.suspended={reason:why?'closed':'off',until:why&&N.closedAt?N.closedAt:null};N.degraded='Reroute failed · follow road signs';showAlert('bad','Reroute failed',e.message+' It will try again shortly.',30000);logA('bad','Reroute failed',e.message);N.lastReroute=Date.now()-10000;renderChips();}
   finally{if(N&&N.id===sid)N.rerouting=false;}
 }
@@ -1142,8 +1176,9 @@ function update(){
   if(Date.now()>N.welfareNext){N.welfareNext=Date.now()+S.welfareH*3600e3;showAlert('warn','Welfare stop due','You have been driving '+S.welfareH+' h. Find a safe place to stop and check the horses.',20000);speak('Time for a welfare stop. Check the horses when it is safe.');logA('warn','Welfare stop due','After '+S.welfareH+' h driving');}
   // traffic incidents ahead
   if(S.prefs.traffic&&N.incidents)for(const x of N.incidents.slice().sort((p,q)=>p.at-q.at)){if(x.said||x.at==null)continue;const dd=(x.at-along)*r.scale;if(dd<-50){x.said=1;continue;}
-    if(dd<3200&&(x.closed||x.crit==='critical'||x.crit==='major'||/Roadworks|Lane closed|Accident|Road closed|Broken-down/.test(x.label))){x.said=1;
-      const t=x.label+' ahead in '+fmtDist(dd);showAlert(x.closed||x.crit==='critical'?'bad':'warn',t,x.text,15000);speak(x.label+' ahead in '+sayDist(dd)+'.');logA(x.closed?'bad':'warn',x.label,(x.text||'')+' ('+fmtDist(dd)+' ahead)');
+    if(incSaid(x,r)){x.said=1;continue;}
+    if(dd<3200&&(x.closed||x.crit==='critical'||x.crit==='major'||/Roadworks|Lane closed|Accident|Road closed|Broken-down/.test(x.label))){x.said=1;incKey(x,r).forEach(k=>N.saidInc.add(k));
+      const t=x.label+' ahead in '+fmtDist(dd),xa=x.at,sid=N.id;showAlert(x.closed||x.crit==='critical'?'bad':'warn',t,x.text,15000,x.closed?null:[{label:'Road closed? Avoid it',fn:()=>{if(N&&N.id===sid)markClosed(Math.max(xa,N.along+60));}}]);speak(x.label+' ahead in '+sayDist(dd)+'.');logA(x.closed?'bad':'warn',x.label,(x.text||'')+' ('+fmtDist(dd)+' ahead)');
       if(x.closed&&!N.sim&&N.last&&Date.now()-N.lastReroute>20000){N.closedAt=x.at;reroute(N.last,'closed');}break;}}
   // venue notes
   const ven=N.comp&&N.comp.venueId&&S.venues.find(v=>v.id===N.comp.venueId);
@@ -1158,7 +1193,7 @@ function endDrive(arrived){
   if(arrived&&N.comp){const mins=Math.round((Date.now()-N.started)/60000);const v=S.venues.find(x=>x.id===N.comp.venueId);if(v&&!N.sim)v.lastDriveMin=mins;const c=N.comp.compId&&S.comps.find(x=>x.id===N.comp.compId);if(c&&!N.sim){c.status='done';c.actualMin=mins;}}
   S.lastSummary={to:N.to.name,secs:(Date.now()-N.started)/1000,dist:N.driven,harsh:N.harsh,reroutes:N.reroutes,arrived:!!arrived};
   if(!arrived)logA('info','Drive ended',fmtDist(N.driven)+' driven');
-  clearInterval(trafT);trafT=null;clearInterval(gpsT);gpsT=null;$('ban').style.opacity='1';
+  clearInterval(trafT);trafT=null;clearInterval(incT);incT=null;clearInterval(gpsT);gpsT=null;$('ban').style.opacity='1';
   save();N=null;setTimeout(startPlanGps,500);if('speechSynthesis'in window)speechSynthesis.cancel();
   $('drive').classList.remove('on');$('alertbox').style.display='none';
   clearPlan();show(arrived?'alerts':'plan');if(!arrived)toast('Route cancelled',2500);
@@ -1640,6 +1675,7 @@ $('remBtn').onclick=()=>{const s=routes[selIdx];if(!s||!routes.to)return;let v=v
   toast('Saved as your usual route to '+v.name+'. Next time it\'s used if it\'s still clear for your lorry; if not, you get the best route instead.',4500);};
 $('favBtn').onclick=()=>{if(!routes.to)return;const v={id:uid(),name:routes.to.name,lat:routes.to.lat,lng:routes.to.lng,notes:''};S.venues.push(v);compTarget={venueId:v.id};save();renderFavs();$('favBtn').style.display='none';toast('Saved as a venue. Add notes on the Shows tab.');};
 $('endBtn').onclick=()=>endDrive(false);
+$('closedBtn').onclick=()=>{if(N)markClosed();};
 let timeMode='leave';
 function setTimeMode(m){if(m!==timeMode&&$('depIn').value)invalidateRoute();timeMode=m;$('modeLeave').setAttribute('aria-pressed',m==='leave');$('modeArrive').setAttribute('aria-pressed',m==='arrive');
   $('modeLeave').style.cssText+=';color:'+(m==='leave'?'#0E1116':'var(--txt)')+';background:'+(m==='leave'?'var(--acc)':'var(--in)');

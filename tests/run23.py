@@ -1,4 +1,5 @@
 import os; APP=os.environ.get('APP_DIR',os.path.abspath(os.path.join(os.path.dirname(__file__),'..')))
+import datetime; FUT=(datetime.date.today()+datetime.timedelta(days=10)).isoformat()  # future date: fixed dates expire
 import asyncio,copy,json
 exec(open('run17.py').read().split('\nasync def main')[0])
 now_iso=lambda h=0: __import__('datetime').datetime.utcfromtimestamp(__import__('time').time()-h*3600).strftime('%Y-%m-%dT%H:%M:%SZ')
@@ -64,7 +65,7 @@ async def main():
         await pg.route('**/router.hereapi.com/**',h)
         await pg.evaluate("()=>{S.home={lat:50.6195,lng:-3.4137};S.venues=[{id:'v1',name:'Bicton',lat:50.65,lng:-3.30}];save()}")
         await pg.click('.tabs button[data-v=shows]'); await pg.click('#newCompBtn'); await pg.select_option('#cVenue','v1')
-        await pg.fill('#cDate','2026-12-05'); await pg.fill('#cTime','10:30'); await pg.click('#calcBtn'); await pg.click('#lsOk'); await pg.wait_for_selector('.leave')
+        await pg.fill('#cDate',FUT); await pg.fill('#cTime','10:30'); await pg.click('#calcBtn'); await pg.click('#lsOk'); await pg.wait_for_selector('.leave')
         t=await pg.inner_text('#compResult'); chk('5 route home not ready','Route home not ready' in t,t[-200:])
         await pg.click('#saveComp'); await pg.wait_for_timeout(200)
         chk('5 saved card warns','Plan it on the day' in await pg.inner_text('#v-shows'))
