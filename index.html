@@ -158,6 +158,45 @@ html.land .sheet{right:auto;width:340px;border-radius:0 24px 0 0;padding-left:ca
 .sheet{position:absolute;left:0;right:0;bottom:0;background:var(--bg);border-radius:24px 24px 0 0;padding:14px 18px calc(var(--sab) + var(--badge) + 8px);z-index:500}
 .closeb{height:46px;padding:0 14px;border-radius:23px;background:#3A2C0A;color:#FFB020;font-weight:700;border:none}html.day .closeb{background:#FCE9C2;color:#7A4D00}
 .endb{height:46px;padding:0 18px;border-radius:23px;background:#2A1414;color:var(--badt);font-weight:700;border:none}
+/* ---------- drive screen: readable at a glance (Dec 2026 road test: text was too small) ---------- */
+.ban{padding:16px 18px}
+.ban .dist{font-size:60px;letter-spacing:-1.5px}
+.ban .ins{font-size:26px;font-weight:700;line-height:1.15;margin-top:6px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.ban .then{font-size:19px;font-weight:600;margin-top:12px;padding-top:10px}
+.arrow{width:88px;height:88px}.arrow svg{width:84px;height:84px}.arrow b{font-size:20px;min-width:26px;height:26px;line-height:26px;border-radius:13px}
+.spd .sign{width:84px;height:84px;border-radius:42px;border-width:8px;font-size:34px}
+#spdLbl{font-size:12px!important;padding:3px 4px!important;max-width:108px;margin-left:auto;margin-right:auto}
+.spd .cur{font-size:19px;padding:5px 0;margin-top:6px}
+#alertbox{padding:14px 16px;border-width:2px;right:84px}
+#alertbox .t{font-size:22px;line-height:1.2}
+#alertbox .s{font-size:17px;line-height:1.35;margin-top:4px}
+#aBtns button{min-height:52px!important;font-size:17px;font-weight:700;padding:0 16px}
+.fab{gap:12px}.fab button{width:56px;height:56px;border-radius:28px}.fab svg{width:26px;height:26px}
+.sheet{padding-top:14px}
+.sheet .trip{display:flex;gap:10px;align-items:flex-end}
+.sheet .trip>div{flex:1;min-width:0}
+.sheet .trip b{display:block;font-size:32px;font-weight:800;line-height:1.05;letter-spacing:-.5px;white-space:nowrap}
+.sheet .trip span{display:block;font-size:13px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--sub);margin-top:2px}
+#road{font-size:18px;font-weight:600;margin-top:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sheet .acts{display:flex;gap:10px;margin-top:12px}
+.sheet .acts button{height:58px;font-size:19px;border-radius:29px}
+.sheet .acts .closeb{flex:1.5}.sheet .acts .endb{flex:1}
+#dChips .chip{font-size:15px;padding:6px 10px}
+html.land .ban{width:340px}
+html.land .ban .dist{font-size:48px}
+html.land .ban .ins{font-size:22px;-webkit-line-clamp:2}
+html.land .arrow{width:70px;height:70px}html.land .arrow svg{width:66px;height:66px}
+html.land #dmap{left:calc(362px + env(safe-area-inset-left))}
+html.land .sheet{width:362px;padding-top:10px}
+html.land .sheet .trip b{font-size:26px}
+html.land #road{font-size:16px;margin-top:6px}
+html.land .sheet .acts{margin-top:8px}
+html.land .sheet .acts button{height:50px;font-size:18px}
+html.land #dChips{flex-wrap:nowrap;overflow:hidden}
+html.land .spd{left:calc(374px + env(safe-area-inset-left))}
+/* landscape: alerts go over the map, beside the speed sign, so they never cover the turn or the trip panel */
+html.land #alertbox{left:calc(472px + env(safe-area-inset-left));right:calc(84px + var(--sr));width:auto;top:calc(var(--sat) + 10px)!important}
+html.land #alertbox .t{font-size:20px}html.land #alertbox .s{font-size:16px}
 .car{width:44px;height:44px;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}
 .car svg{width:40px;height:40px;transition:transform .4s}
 .me{width:26px;height:26px;border-radius:13px;background:var(--acc);border:4px solid #0E1116;box-shadow:0 0 0 8px rgba(255,176,32,.25)}
@@ -376,10 +415,9 @@ textarea{background:var(--in);border:1px solid var(--line);border-radius:10px;pa
     <button id="hazBtn" aria-label="Log a hazard here"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22V4"/><path d="M4 4h12l-2 4 2 4H4"/></svg></button>
   </div>
   <div class="sheet">
-    <div class="row">
-      <div><div class="row" style="justify-content:flex-start;gap:8px;align-items:baseline"><span class="big" style="color:var(--acc)" id="eta">--:--</span><span style="color:var(--sub)" id="rem"></span></div><div class="small mut" id="road"></div></div>
-      <div style="display:flex;gap:8px;flex:0 0 auto"><button class="closeb" id="closedBtn" aria-label="The road ahead is closed. Find a way round">Road closed</button><button class="endb" id="endBtn">End</button></div>
-    </div>
+    <div class="trip"><div><b id="eta" style="color:var(--acc)">--:--</b><span>arrive</span></div><div><b id="remT">–</b><span>left</span></div><div><b id="remD">–</b><span>to go</span></div></div>
+    <div id="road"></div>
+    <div class="acts"><button class="closeb" id="closedBtn" aria-label="The road ahead is closed. Find a way round">Road closed</button><button class="endb" id="endBtn">End</button></div>
     <div class="chips" id="dChips"></div>
   </div>
 </section>
@@ -1050,7 +1088,9 @@ function showAlert(kind,title,sub,ms,acts){
   b.style.display='flex';layoutDrive();
   clearTimeout(showAlert._t);showAlert._t=setTimeout(()=>{b.style.display='none';layoutDrive();},ms||9000);
 }
-function layoutDrive(){const ab=$('alertbox'),ban=$('ban');let top=ban.offsetTop+ban.offsetHeight+14;if(ab.style.display==='flex'){ab.style.top=top-4+'px';top=ab.offsetTop+ab.offsetHeight+12;}$('spd').style.top=top+'px';$('fab').style.top=(isLand()?(ban.offsetTop):top)+'px';}
+function layoutDrive(){const ab=$('alertbox'),ban=$('ban');let top=ban.offsetTop+ban.offsetHeight+14;if(ab.style.display==='flex'){ab.style.top=top-4+'px';top=ab.offsetTop+ab.offsetHeight+12;}$('spd').style.top=top+'px';
+  // map buttons sit just above the trip panel (easy to reach, never pushed under it by an alert)
+  const fab=$('fab'),sh=document.querySelector('#drive .sheet');if(isLand()||!sh){fab.style.top=ban.offsetTop+'px';}else{fab.style.top=Math.max(ban.offsetTop+ban.offsetHeight+14,sh.offsetTop-fab.offsetHeight-14)+'px';}}
 function startDrive(sim){
   const r=routes[selIdx];if(!r)return false;
   if(!sim){const why=canDrive(r);if(why){$('planErr').textContent=why;show('plan');toast(why,6000);return false;}}
@@ -1196,7 +1236,7 @@ function update(){
   if(!N)return;const r=N.r,along=N.along;
   if(N.suspended||N.offCount>=3){
     $('nDist').textContent='Off route';$('nIns').textContent=N.suspended&&N.suspended.reason==='closed'?'Road closed ahead · finding a lorry route · follow road signs':'Finding a lorry route · follow road signs';
-    $('arrow').innerHTML='';$('nThen').style.display='none';$('eta').textContent='--:--';$('rem').textContent='';layoutDrive();renderChips();return;}
+    $('arrow').innerHTML='';$('nThen').style.display='none';$('eta').textContent='--:--';$('remT').textContent='–';$('remD').textContent='–';layoutDrive();renderChips();return;}
   if(!r.actions.length){$('nIns').textContent='Follow the route';return;}
   const next=r.actions.find(a=>a.at>along+8&&a.action!=='depart')||r.actions[r.actions.length-1];
   const ni=r.actions.indexOf(next),after=r.actions[ni+1];
@@ -1206,7 +1246,7 @@ function update(){
   const th=$('nThen');if(after&&(after.at-next.at)<500){th.style.display='block';th.textContent='Then: '+shortIns(after);}else th.style.display='none';
   layoutDrive();
   const remM=Math.max(0,(r.total-along)*r.scale),remS=r.dur*(r.total?Math.max(0,r.total-along)/r.total:0);
-  $('eta').textContent=fmtClock(new Date(Date.now()+remS*1000));$('rem').textContent=fmtDur(remS)+' · '+fmtDist(remM);
+  $('eta').textContent=fmtClock(new Date(Date.now()+remS*1000));$('remT').textContent=fmtDur(remS);$('remD').textContent=fmtDist(remM);
   const sp=curSpan();
   const roadName=sp&&((sp.routeNumbers&&sp.routeNumbers[0]&&sp.routeNumbers[0].value)||(sp.names&&sp.names[0]&&sp.names[0].value));
   $('road').textContent=(roadName?roadName+' · ':'')+'To '+N.to.name;
