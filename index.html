@@ -528,18 +528,39 @@ function boxAt(p,m){const dl=m/111320,dg=m/(111320*Math.cos(p[0]*Math.PI/180));r
 function inBox(p,b,pad){if(!p)return false;pad=pad||0;const dl=pad/111320,dg=pad/(111320*Math.cos(b.s*Math.PI/180));return p[0]>=b.s-dl&&p[0]<=b.n+dl&&p[1]>=b.w-dg&&p[1]<=b.e+dg;}
 function avList(){if(!N)return[];const now=Date.now();N.skips=(N.skips||[]).filter(b=>now-b.t<1200000);return(N.closures||[]).concat(N.skips);}
 function ends(from){const e=[];if(from)e.push([from[0],from[1]]);if(N&&N.to)e.push([N.to.lat,N.to.lng]);if(N&&N.stop&&!N.stop.done)e.push([N.stop.lat,N.stop.lng]);return e;}
-function usableBoxes(from,list){const e=ends(from);return(list||avList()).filter(b=>!e.some(p=>inBox(p,b,25)));}
-function avoidQ(from){if(!N)return '';const bs=usableBoxes(from);if(!bs.length)return '';return '&avoid[areas]='+encodeURIComponent(bs.map(b=>'bbox:'+[b.w,b.s,b.e,b.n].join(',')).join('|'));}
+// boxes HERE is asked to avoid: a box the lorry is inside, or that holds the destination or a pending fuel stop, can't be
+// sent (HERE couldn't route at all), but it is still checked locally by crossesClosure
+function usableBoxes(from,list){const o=from?[from[0],from[1]]:null,e=ends(null);return(list||avList()).filter(b=>!(o&&inBox(o,b))&&!e.some(p=>inBox(p,b,25)));}
+// at most 16 marked closures per request (nearest first) plus the inferred ones; every closure is always checked locally
+function avoidQ(from){if(!N)return '';const o=from||N.last||N.shown;let cl=usableBoxes(from,N.closures||[]);if(o&&cl.length>16)cl=cl.slice().sort((a,b)=>hav(o,a.c)-hav(o,b.c)).slice(0,16);
+  const bs=cl.concat(usableBoxes(from,(avList()).filter(b=>b.why!=='closed')));if(!bs.length)return '';return '&avoid[areas]='+encodeURIComponent(bs.map(b=>'bbox:'+[b.w,b.s,b.e,b.n].join(',')).join('|'));}
 function ptAlong(r,d){d=Math.max(0,Math.min(r.total,d));let i=0;while(i<r.cum.length-2&&r.cum[i+1]<d)i++;const seg=(r.cum[i+1]-r.cum[i])||1,t=(d-r.cum[i])/seg,a=r.coords[i],b=r.coords[i+1]||a;return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];}
+const boxesMeet=(a,b)=>a.s<=b.n&&b.s<=a.n&&a.w<=b.e&&b.w<=a.e;
+// marked closures are never dropped: one that overlaps another is merged with it (while the merged area stays small)
 function addAvoid(p,m,why){if(!N)return false;const b=boxAt(p,m),cur=N.last||N.shown;if(ends(cur).some(q=>inBox(q,b,40)))return false;b.why=why;
-  if(why==='closed'){N.closures=N.closures||[];N.closures.push(b);if(N.closures.length>16)N.closures.shift();}
+  if(why==='closed'){N.closures=N.closures||[];const o=N.closures.find(x=>boxesMeet(x,b));
+    if(o){const u={s:Math.min(o.s,b.s),n:Math.max(o.n,b.n),w:Math.min(o.w,b.w),e:Math.max(o.e,b.e)};
+      if((u.n-u.s)*111320<600&&(u.e-u.w)*111320*Math.cos(u.s*Math.PI/180)<600){Object.assign(o,u,{c:[(u.s+u.n)/2,(u.w+u.e)/2],t:Date.now()});N.avRev=(N.avRev||0)+1;return true;}}
+    N.closures.push(b);}
   else{N.skips=N.skips||[];N.skips.push(b);if(N.skips.length>4)N.skips.shift();}
   N.avRev=(N.avRev||0)+1;return true;}
-// HERE may not respect avoid areas, so every replacement route is checked against the driver's closures here
-function crossesClosure(r,from,i0){let bs=usableBoxes(from,N&&N.closures||[]);if(N&&N.pendingClose){const pb=boxAt(N.pendingClose,40);if(!ends(from).some(p=>inBox(p,pb,10)))bs=bs.concat([pb]);}
-  if(!bs.length)return false;const c=r.coords;
-  for(let i=Math.max(0,i0||0);i<c.length;i++){if(bs.some(b=>inBox(c[i],b)))return true;
-    if(i>(i0||0)){const a=c[i-1],n=Math.ceil(hav(a,c[i])/25);for(let k=1;k<n;k++){const q=[a[0]+(c[i][0]-a[0])*k/n,a[1]+(c[i][1]-a[1])*k/n];if(bs.some(b=>inBox(q,b)))return true;}}}
+// metres from a point inside a box to its nearest edge
+function edgeDist(p,b){const cl=Math.cos(b.s*Math.PI/180);return Math.min((p[0]-b.s)*111320,(b.n-p[0])*111320,(p[1]-b.w)*111320*cl,(b.e-p[1])*111320*cl);}
+// marked closures plus closures marked too close to box yet (pending)
+function closureBoxes(){if(!N)return[];return(N.closures||[]).concat((N.pending||[]).map(p=>Object.assign(boxAt(p,40),{why:'pending'})));}
+function closureConflict(){if(!N)return null;const bs=closureBoxes();
+  if(N.to&&bs.some(b=>inBox([N.to.lat,N.to.lng],b,25)))return 'Your destination is inside a road you marked closed.';
+  if(N.stop&&!N.stop.done&&bs.some(b=>inBox([N.stop.lat,N.stop.lng],b,25)))return 'Your fuel stop is inside a road you marked closed.';
+  return null;}
+// HERE may not respect avoid areas, so every replacement route is checked against ALL marked closures here.
+// If the lorry is already inside one, the route may only take the shortest way out (edge distance + 40 m) and never come back in.
+function crossesClosure(r,from,i0){const bs=closureBoxes();if(!bs.length)return false;if(closureConflict())return true;
+  const c=r.coords,s0=Math.max(0,i0||0),o=from?[from[0],from[1]]:c[s0];
+  for(const b of bs){const startIn=inBox(o,b);const allow=startIn?Math.max(0,edgeDist(o,b))+40:0;let left=!startIn,run=0,prev=null;
+    for(let i=s0;i<c.length;i++){const pts=[];
+      if(prev){const n=Math.max(1,Math.ceil(hav(prev,c[i])/20));for(let k=1;k<=n;k++)pts.push([prev[0]+(c[i][0]-prev[0])*k/n,prev[1]+(c[i][1]-prev[1])*k/n]);}else pts.push(c[i]);
+      for(const q of pts){if(inBox(q,b)){if(left)return true;run+=prev?hav(prev,q):0;if(run>allow)return true;}else left=true;prev=q;}
+      prev=c[i];}}
   return false;}
 // a route can be followed if it has no lorry restriction, no reported closure ahead and doesn't cross a marked closure
 function routeOk(r,from,i0){if(!r||r.critical)return false;const a0=i0?r.cum[i0]||0:0;if((r.incidents||[]).some(x=>x.closed&&(x.at==null||x.at>=a0-50)))return false;return!crossesClosure(r,from,i0);}
@@ -551,7 +572,8 @@ function markClosed(at){
   const ds=at!=null?[at,at+150]:[N.along+150,N.along+350];
   let n=0;ds.forEach(d=>{if(d<=r.total&&addAvoid(ptAlong(r,d),60,'closed'))n++;});
   if(!n&&addAvoid(ptAlong(r,Math.min(r.total,(at!=null?at:N.along)+250)),60,'closed'))n++;
-  if(!n)N.pendingClose=ptAlong(r,at!=null?at:N.along+150); // too close to box without covering the lorry: added once it has moved away
+  // too close to box without covering the lorry: kept as pending (checked locally) and boxed once the lorry has moved away
+  if(!n){N.pending=N.pending||[];N.pending.push(ptAlong(r,at!=null?at:N.along+150));N.avRev=(N.avRev||0)+1;}
   N.devStreak=0;N.suspended={reason:'closed'};N.degraded='Road closed · follow diversion signs';
   logA('bad','Road closed (you marked it)','Avoiding the road ahead and finding a lorry route round it');renderChips();update();
   if(N.rerouting){N.again='closed';return;}
@@ -1034,7 +1056,7 @@ function startDrive(sim){
   stopPlanGps();
   speak(sim?'Starting test drive.':'Starting route to '+routes.to.name+'.');
   N={r,to:routes.to,idx:0,along:0,offCount:0,lastReroute:0,started:Date.now(),driven:0,last:null,lastSpd:null,lastT:null,harsh:0,reroutes:0,sim:!!sim,welfareNext:S.welfareH>0?Date.now()+S.welfareH*3600e3:Infinity,noticeSaid:false,arrived:false,follow:true,comp:routes.comp||null,noteShown:false,incidents:(r.incidents||[]).filter(x=>x.at!=null).map(x=>Object.assign({},x)),offerDeclinedS:0,
-    id:uid(),closures:[],skips:[],avRev:0,saidInc:new Set(),devStreak:0,onCount:0,profile:r.profile||profileNow(),stop:fuelStop?Object.assign({},fuelStop,{done:false}):null,rerouting:false,degraded:null,weak:false,lastFixAt:Date.now()};
+    id:uid(),closures:[],skips:[],pending:[],avRev:0,saidInc:new Set(),devStreak:0,onCount:0,profile:r.profile||profileNow(),stop:fuelStop?Object.assign({},fuelStop,{done:false}):null,rerouting:false,degraded:null,weak:false,lastFixAt:Date.now()};
   S.feed=[];logA('info','Drive started','To '+routes.to.name+' · '+fmtDist(r.len)+' · '+fmtDur(r.dur));
   r.notices.forEach(n=>logA(n.severity==='critical'?'bad':'warn',n.severity==='critical'?'Route restriction':'Route note',n.title||n.code));
   $('drive').classList.add('on');
@@ -1101,7 +1123,8 @@ function onPos(pos){
   placeCar();gpsState();
   if(N.stop&&!N.stop.done&&hav(p,[N.stop.lat,N.stop.lng])<120){N.stop.done=true;logA('info','Fuel stop reached',N.stop.name||'');
     const m=/^(.*?)\s+([\d.]+)p$/.exec(N.stop.name||'');S.flPrefill={station:m?m[1]:(N.stop.name||''),ppl:m?parseFloat(m[2]):null,date:new Date().toISOString().slice(0,10)};save();}
-  if(N.pendingClose&&hav(p,N.pendingClose)>110){const pc=N.pendingClose;N.pendingClose=null;if(addAvoid(pc,60,'closed'))N.lastReroute=0;}
+  // pending closures become boxes once the lorry is far enough away; one that can't be boxed (e.g. at the destination) stays pending
+  if(N.pending&&N.pending.length){const keep=[];for(const pc of N.pending){if(hav(p,pc)>110&&addAvoid(pc,60,'closed'))N.lastReroute=0;else keep.push(pc);}N.pending=keep;}
   if(N.suspended){
     // back on the old route only counts if that route is still usable from here
     let back=false;if(N.suspended.reason==='off'){N.backCount=onRoad?(N.backCount||0)+1:0;if(N.backCount>=3&&routeOk(N.r,p,N.idx)){N.suspended=null;N.degraded=null;N.backCount=0;back=true;speak('Back on route.');logA('info','Back on route','Guidance resumed');}}
@@ -1133,13 +1156,14 @@ async function reroute(p,why){
   const stop=N.stop&&!N.stop.done?N.stop:null,to=[N.to.lat,N.to.lng];
   // HERE's answer counts only if the avoid areas didn't change while it was on its way
   const ask=async()=>{const rev=N.avRev||0;let rs;try{rs=await getRoutes(p,to,null,true,N.profile,null,stop);}catch(e){if(!e.noRoute)throw e;rs=[];}return{rs,stale:!N||N.id!==sid||(N.avRev||0)!==rev};};
-  const hold=(msg,title,detail)=>{N.suspended={reason:why?'closed':'off'};N.degraded=msg;showAlert('bad',title,detail,60000);renderChips();update();};
+  const hold=(msg,title,detail)=>{N.suspended={reason:why||(N.suspended&&N.suspended.reason==='closed')?'closed':'off'};N.degraded=msg;showAlert('bad',title,detail,60000);renderChips();update();};
   try{
-    let a=await ask();if(!N||N.id!==sid)return;if(a.stale){N.again=why||'off';return;}
+    const again=()=>{N.again=(N.again==='closed'||why)?(N.again==='closed'?'closed':why):'off';};
+    let a=await ask();if(!N||N.id!==sid)return;if(a.stale){again();return;}
     let r=a.rs.find(x=>routeOk(x,p));
     // no usable route: drop only the inferred "turned away" areas and ask once more. Marked closures and truck limits stay.
-    if(!r&&(N.skips||[]).length){N.skips=[];N.avRev=(N.avRev||0)+1;a=await ask();if(!N||N.id!==sid)return;if(a.stale){N.again=why||'off';return;}r=a.rs.find(x=>routeOk(x,p));}
-    if(!r){const rs=a.rs,d=!rs.length?'HERE found no lorry route from here.':rs.every(x=>x.critical)?'Every route HERE found has a restriction for your lorry.':'Every route HERE found goes through a closed road.';
+    if(!r&&(N.skips||[]).length){N.skips=[];N.avRev=(N.avRev||0)+1;a=await ask();if(!N||N.id!==sid)return;if(a.stale){again();return;}r=a.rs.find(x=>routeOk(x,p));}
+    if(!r){const rs=a.rs,d=closureConflict()||(!rs.length?'HERE found no lorry route from here.':rs.every(x=>x.critical)?'Every route HERE found has a restriction for your lorry.':'Every route HERE found goes through a closed road.');
       hold('No lorry route found · follow road signs','No lorry route found from here',d+' Stop when safe and check the road signs.');speak('Warning. No lorry route found from here. Stop when it is safe.');logA('bad','Reroute refused',d);return;}
     N.r=r;N.idx=0;N.along=0;N.reroutes++;N.degraded=null;N.suspended=null;N.backCount=0;r.actions.forEach(a=>a.said={});setTimeout(()=>{if(N)update();},0);
     dRoute.setLatLngs(r.coords);N.incidents=freshIncidents(r);logA('info','Rerouted','New lorry route · '+fmtDur(r.dur)+' left');renderChips();
