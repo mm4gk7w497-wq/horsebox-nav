@@ -96,15 +96,46 @@ Re-routes while you're driving are always allowed. You can change the free amoun
    - **Save entrance at my location** at the lorry gate, so routes end there instead of the postal address.
    - Venue notes are read out as you arrive.
 
-## 7. Diesel prices (from your Mac)
-Prices come free from the government's **Fuel Finder** service. It refuses requests from GitHub's servers and from web apps on the phone, so a small job on your Mac downloads South West diesel prices every 2 hours while the Mac is on, and uploads them for the app.
+## 7. Diesel prices (from your Windows PC; the Mac as a backup)
+Prices come free from the government's **Fuel Finder** service. It refuses requests from GitHub's servers and from web apps on the phone, so a small job on a computer at home downloads South West diesel prices and uploads them for the app. It can only do that while that computer is on, you are signed in and it has internet.
 
-- **Set up once:** register at developer.fuel-finder.service.gov.uk, and make a GitHub fine-grained token for this repository with **Contents: Read and write**. Then run this in Terminal:
+You need, once: a Fuel Finder account (developer.fuel-finder.service.gov.uk) with its Client ID and Client Secret, and a **new** GitHub fine-grained token used only for this: repository **horsebox-nav** only, permission **Contents: Read and write**, nothing else, with an expiry date. Don't reuse a token from anything else. GitHub can't limit a token to some branches. The program itself only ever writes the `fuel-data` and `fuel-status` branches, and `main` (the live app) is protected by the **Protect main** rule (changes only through a pull request, no force-push or deletion). That token can't open pull requests, but if it leaked it could still change a pull request's branch and merge a pull request that is already open. So keep it only on the PC, give it a short expiry (for example 90 days) and delete it on GitHub straight away if the PC is lost or you suspect a problem.
+
+**Windows PC (primary)**
+- **Set up, or update to a new version**, in PowerShell. Use the exact commit and SHA-256 given for the approved version (never `main`, never `| iex`). The download goes to a separate file and is checked before anything uses it; the program the task runs is only replaced after every check has passed:
+  <!-- fuel-win-steps:start -->
+  ```
+  $d="$env:LOCALAPPDATA\HorseboxFuel"; mkdir $d -Force | Out-Null; cd $d
+  Remove-Item fuel_win.py.new -ErrorAction SilentlyContinue
+  curl.exe -fsSLo fuel_win.py.new https://raw.githubusercontent.com/mm4gk7w497-wq/horsebox-nav/<COMMIT>/tools/windows/fuel_win.py
+  if ($LASTEXITCODE -ne 0) { Remove-Item fuel_win.py.new -ErrorAction SilentlyContinue; throw 'Download failed - nothing changed' }
+  if ((Get-FileHash fuel_win.py.new -Algorithm SHA256).Hash -ne '<SHA256>') { Remove-Item fuel_win.py.new; throw 'Wrong file - nothing changed' }
+  py fuel_win.py.new --install <COMMIT>
+  ```
+  <!-- fuel-win-steps:end -->
+  If `py` isn't found, install Python first: `winget install -e --id Python.Python.3.12`, then open PowerShell again. `--install` waits for any running update, fetches `fuel_sync.py` from the same commit and refuses it unless it matches the checked version, then puts the new program in place, asks for the three keys (first time only), creates or updates the task **Horsebox Nav fuel prices** and runs a download. If anything fails, the previous version stays as it was. Nothing updates itself.
+- **What runs:** every 2 hours and 3 minutes after you sign in, without a window. A run missed while the PC was off or asleep normally starts once it is back on and you're signed in, but that isn't guaranteed to be immediate. Only one update runs at a time.
+- **Keys:** saved in that folder, encrypted for your Windows user (DPAPI), never in the repository. DPAPI stops other users and copied files from reading them, not programs running as you.
+- **Update now:** `schtasks /Run /TN "Horsebox Nav fuel prices"` · **Log:** `%LOCALAPPDATA%\HorseboxFuel\fuel.log` · **New keys:** `py fuel_win.py --keys` in that folder.
+- **Remove:** `cd $env:LOCALAPPDATA; py HorseboxFuel\fuel_win.py --uninstall` (run it from outside the folder, so the folder itself can go too). It removes the task, the keys and its files. It doesn't cancel the GitHub token: delete it on GitHub (Settings → Developer settings → Fine-grained tokens) if you no longer need it.
+- **If prices stop updating:** the app shows when diesel prices were last updated and hides them once they are more than 2 days old. `fuel.log` says what happened: exit 1 = the download from Fuel Finder failed (the failure is still reported in the published status, and the last prices stay); exit 2 = an upload to GitHub failed. Usually nothing new was published, but if the log says *Prices were published, but the status upload failed*, the new prices are live and only the published status still describes an earlier run.
+
+**One computer at a time.** Use the Windows PC as the active one, and keep the Mac paused while the PC is in use (each upload replaces the last one; the PC skips an upload when newer prices are already there, but that check is best effort, not a guarantee, and the Mac job has no such check). Each switch is done by you:
+- **Switch to the PC:** first pause the Mac so it stays paused after restarts and sign-ins, in Terminal:
+  `launchctl disable gui/$(id -u)/uk.horsebox.fuel; launchctl bootout gui/$(id -u)/uk.horsebox.fuel`
+  Check after the next sign-in: `launchctl print-disabled gui/$(id -u) | grep uk.horsebox.fuel` must show `disabled` (or `=> true`), and `launchctl print gui/$(id -u)/uk.horsebox.fuel` must say it can't find the service. Then set up the PC as above and check `fuel.log` shows *Published*.
+- **Switch back to the Mac** (for example if the PC is replaced): first pause the PC, in PowerShell: `schtasks /Change /TN "Horsebox Nav fuel prices" /DISABLE`. Then on the Mac:
+  `launchctl enable gui/$(id -u)/uk.horsebox.fuel; launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/uk.horsebox.fuel.plist`
+  To use the PC again later: pause the Mac as above, then `schtasks /Change /TN "Horsebox Nav fuel prices" /ENABLE`.
+
+**Mac**
+- **Set up once:** run this in Terminal:
   `bash <(curl -fsSL https://raw.githubusercontent.com/mm4gk7w497-wq/horsebox-nav/main/tools/mac/install.sh)`
   Your keys are stored in the Mac's Keychain.
 - **Update now:** `/usr/bin/python3 ~/Library/Application\ Support/HorseboxFuel/fuel_mac.py`
 - **Remove:** `bash <(curl -fsSL https://raw.githubusercontent.com/mm4gk7w497-wq/horsebox-nav/main/tools/mac/uninstall.sh)`
-- **The Mac doesn't need to be on while you drive.** Open it for a few minutes the evening before a show.
+
+**No computer needs to be on while you drive.** Prices are as fresh as the last time one of them ran.
 
 The GitHub "Fuel prices" job is kept, but its schedule is paused, because Fuel Finder blocks GitHub's servers.
 
@@ -115,7 +146,7 @@ The GitHub "Fuel prices" job is kept, but its schedule is paused, because Fuel F
 - The whole app is `index.html` (HTML, CSS and JavaScript), with `sw.js` for offline use and `manifest.webmanifest`. It's hosted as static files on GitHub Pages.
 - `tests/` holds browser tests (Playwright + Chrome) that use fake HERE and Fuel Finder replies. The **Tests** workflow runs them on every change. To run them locally:
   `cd tests && npm install leaflet@1.9.4 leaflet-rotate@0.6.2 && ./run_all.sh`
-- `tools/fuel_sync.py` is the Fuel Finder download. `tools/mac/` holds the Mac installer.
+- `tools/fuel_sync.py` is the Fuel Finder download. `tools/windows/` and `tools/mac/` hold the Windows and Mac installers.
 - Still to be checked by hand: a supervised road test covering
   - low bridges and weight limits
   - airplane mode
