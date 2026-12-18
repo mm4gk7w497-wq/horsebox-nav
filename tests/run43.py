@@ -4,7 +4,7 @@
 # tests/windows_native.py, run by the Tests workflow on a Windows runner.
 import base64, http.server, json, os, shutil, subprocess, sys, tempfile, threading, time
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-SRC = os.path.join(ROOT, 'tools', 'windows', 'fuel_win.py'); SYNC = open(os.path.join(ROOT, 'tools', 'fuel_sync.py'), 'rb').read()
+SRC = os.path.join(ROOT, 'tools', 'windows', 'fuel_win.py'); SYNC = open(os.path.join(ROOT, 'tools', 'fuel_sync.py'), 'rb').read().replace(b'\r\n', b'\n')  # as served by GitHub (a Windows checkout may have CRLF)
 fails = 0
 def chk(name, cond, info=''):
     global fails; print(('PASS ' if cond else 'FAIL ') + name, '' if cond else info, flush=True); fails += 0 if cond else 1
