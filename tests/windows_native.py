@@ -127,7 +127,7 @@ INST = os.path.join(P, 'HorseboxFuel', 'fuel_win.py'); open(INST, 'wb').write(b'
 sha = hashlib.sha256(GOOD).hexdigest().upper()
 def steps(kind):
     sc = '\n'.join(lines).replace('https://raw.githubusercontent.com/mm4gk7w497-wq/horsebox-nav/<COMMIT>/tools/windows/fuel_win.py', URL + '/dl-' + kind + '/fuel_win.py').replace('<SHA256>', sha)
-    r = subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', sc], capture_output=True, text=True, timeout=120, env=dict(os.environ, LOCALAPPDATA=P))
+    r = subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', sc], capture_output=True, text=True, timeout=120, env={k: v for k, v in dict(os.environ, LOCALAPPDATA=P).items() if k.upper() != 'PSMODULEPATH'})   # the CI shell is PowerShell 7; let Windows PowerShell find its own modules, as on a normal PC
     return r.returncode, r.stdout + r.stderr
 for kind, msg in (('500', 'Download failed'), ('trunc', 'Download failed'), ('wrong', 'Wrong file')):
     rc, out = steps(kind)
