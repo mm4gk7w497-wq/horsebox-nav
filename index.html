@@ -123,6 +123,7 @@ html.land .sheet{right:auto;width:340px;border-radius:0 24px 0 0;padding-left:ca
 #readyBar.on{display:flex}
 .tabs svg{width:24px;height:24px}
 .sug{margin-top:4px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
+.sug button.more{color:var(--acc)}
 .sug button{display:block;width:100%;text-align:left;background:none;border:none;border-bottom:1px solid var(--line2);padding:11px 12px;font-size:15px}
 .sug button:last-child{border-bottom:none}
 .sug small{display:block;color:var(--mut);font-size:12px;margin-top:2px}
@@ -348,6 +349,14 @@ textarea{background:var(--in);border:1px solid var(--line);border-radius:10px;pa
 
   <div class="lbl">Voice and reminders</div>
   <div id="prefs2"></div>
+  <div class="lbl">Voice</div>
+  <div class="field"><label for="voiceSel">Spoken directions voice</label><select id="voiceSel" style="width:100%;min-height:46px"></select></div>
+  <div class="grid2" style="margin-top:10px">
+    <div class="field" style="margin:0"><label for="voiceRate">Speed</label><select id="voiceRate" style="width:100%;min-height:46px"><option value="0.85">Slower</option><option value="1">Normal</option><option value="1.1">Faster</option></select></div>
+    <button class="btn sec" id="voiceTest" style="align-self:end">▶ Test voice</button>
+  </div>
+  <div class="hint" id="voiceNote" style="display:none;color:var(--warn)"></div>
+  <div class="hint">Pick the voice you hear best in the cab. For clearer voices, download one on the iPhone: Settings → Accessibility → Spoken Content → Voices → English → choose an “Enhanced” or “Premium” voice. Then close and reopen Horsebox Nav. Some downloaded voices may not appear in web apps.</div>
   <div class="field" style="margin-top:10px"><label for="welH">Welfare stop reminder every (hours, 0 = off)</label><input id="welH" type="number" step="0.5" inputmode="decimal"></div>
 
   <div class="lbl">Map and routing service</div>
@@ -467,7 +476,7 @@ const KEY='hbnav.v1';
 const DEF={apiKey:'',mapStyle:'here',
   truck:{h:null,w:null,l:null,axles:2,gross:12000,cur:12000,horses:0,empty:null,horseKg:550,extras:300,limiter:56},
   horses:[],
-  prefs:{theme:'auto',turns:true,uturns:true,dirt:true,ferry:true,tunnel:false,motorway:false,voice:true,smooth:true,traffic:true,headUp:true},
+  prefs:{theme:'auto',turns:false,uturns:true,dirt:true,ferry:true,tunnel:false,motorway:false,voice:true,smooth:true,traffic:true,headUp:true},
   welfareH:3,favs:[],feed:[],last:null,venues:[],comps:[],home:null};
 let S;
 try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem(KEY)||'{}'));S.truck=Object.assign({},DEF.truck,S.truck);S.prefs=Object.assign({},DEF.prefs,S.prefs);}catch(e){S=JSON.parse(JSON.stringify(DEF));}
@@ -510,7 +519,7 @@ function fpDecode(str){
 const USVC=[['truck','Truck routing',5000],['car','Car routing',30000],['traffic','Traffic (incidents + traffic map)',5000],['search','Place search',5000],['tiles','HERE map tiles',30000]];
 function usageNow(){const m=new Date().toISOString().slice(0,7);let u=S.usage;if(!u||u.month!==m){if(u&&u.month)S.usageHist=[{month:u.month,c:u.c}].concat(S.usageHist||[]).slice(0,3);u=S.usage={month:m,c:{},warned:{}};}return u;}
 function usageLimit(k){const o=(S.usageLimits||{})[k];return o>0?o:USVC.find(x=>x[0]===k)[2];}
-function svcOf(url){if(url.includes('router.hereapi.com'))return url.includes('transportMode=car')?'car':'truck';if(url.includes('autosuggest'))return 'search';if(url.includes('traffic'))return 'traffic';if(url.includes('maps.hereapi.com'))return 'tiles';return null;}
+function svcOf(url){if(url.includes('router.hereapi.com'))return url.includes('transportMode=car')?'car':'truck';if(url.includes('autosuggest')||url.includes('discover.search'))return 'search';if(url.includes('traffic'))return 'traffic';if(url.includes('maps.hereapi.com'))return 'tiles';return null;}
 function overFree(k){return S.prefs.keepFree!==false&&(usageNow().c[k]||0)>=usageLimit(k);}
 let usageSaveT=null;
 function countUse(k,n){if(!k)return;const u=usageNow();u.c[k]=(u.c[k]||0)+(n||1);const used=u.c[k],lim=usageLimit(k);
@@ -538,7 +547,30 @@ async function hereFetch(url,signal){
   return r.json();
 }
 let sugCache={};try{sugCache=JSON.parse(localStorage.getItem('hbnav.sug')||'{}');}catch(e){}
+// A destination from numbers or a link is only taken when it is an explicit point: typed coordinates ("50.8806, -2.8946"),
+// a Google Maps place point (!3d..!4d..) or an explicit q=/query=/destination= coordinate. A map-view centre (@lat,lng or ll=)
+// is NOT a place, and short or directions links can't be read here: those return a message instead.
+function parseCoords(q){const t=String(q||'').trim(),num='(-?\\d{1,3}(?:\\.\\d+)?)',GUIDE=' In Google Maps, long-press the lorry entrance and copy the numbers shown (like 50.8806, -2.8946), or long-press our map to drop a pin.';
+  const ok=(lat,lng,kind)=>{lat=+lat;lng=+lng;return Math.abs(lat)<=90&&Math.abs(lng)<=180&&!(lat===0&&lng===0)?{lat,lng,kind}:{bad:'Those numbers are not a valid latitude and longitude.'};};
+  let m=t.match(new RegExp('^\\(?\\s*'+num+'\\s*,\\s*'+num+'\\s*\\)?$'));if(m)return ok(m[1],m[2],'typed');
+  if(!/^https?:\/\//i.test(t))return null;let u;try{u=new URL(t);}catch(e){return null;}
+  const host=u.hostname.toLowerCase();
+  if(host==='goo.gl'||host==='maps.app.goo.gl')return{bad:'Short links can\'t be opened here.'+GUIDE};
+  // Google Maps only: www.google.<country>/maps... or maps.google.<country>; lookalikes such as google.com.example.com are not Google
+  if(!/^(?:www\.|maps\.)?google\.(?:com|co\.uk|ie|fr|de|es|it|nl|be|pt|ch|at|com\.au|ca|co\.nz)$/.test(host)||!(/^\/maps(\/|$)/.test(u.pathname)||host.startsWith('maps.')))return null;
+  let path;try{path=decodeURIComponent(u.pathname);}catch(e){return{bad:'That link looks damaged.'+GUIDE};}
+  if(/^\/maps\/dir(\/|$)/.test(path)||u.searchParams.has('origin')||u.searchParams.has('waypoints'))return{bad:'That is a directions link with more than one place. Paste the coordinates of the destination only.'};
+  // the place point sits in the /data= part of the path of a /maps/place/ link
+  const pl=/^\/maps\/place\//.test(path)&&path.match(/\/data=[^/]*!3d(-?\d{1,3}\.\d+)!4d(-?\d{1,3}\.\d+)/);if(pl)return ok(pl[1],pl[2],'place');
+  for(const k of['destination','query','q']){const v=u.searchParams.get(k);const mm=v&&v.trim().match(new RegExp('^'+num+'\\s*,\\s*'+num+'$'));if(mm)return ok(mm[1],mm[2],'link');}
+  return{bad:'That link only shows where the map was looking, not the place itself.'+GUIDE};}
+function pinItem(c,name){return{name:name||('Pin '+c.lat.toFixed(5)+', '+c.lng.toFixed(5)),sub:'Point you entered · check the pin and the lorry entrance on the map',lat:+c.lat.toFixed(6),lng:+c.lng.toFixed(6),pin:true};}
+// "Search more places": HERE's place search, on request only (not while typing); obsolete requests are aborted
+async function searchMore(q,at,signal){if(!S.apiKey)throw new Error('Add your HERE API key on the Truck tab first.');
+  const j=await hereFetch('https://discover.search.hereapi.com/v1/discover?q='+encodeURIComponent(q)+'&at='+at[0]+','+at[1]+'&in=countryCode:GBR&limit=8&lang=en-GB&apiKey='+encodeURIComponent(S.apiKey),signal);
+  return(j.items||[]).filter(i=>i.position).map(i=>({name:i.title,sub:((i.address&&i.address.label)||'')+' · HERE places',lat:i.position.lat,lng:i.position.lng}));}
 async function suggest(q,at,signal){
+  const pc=parseCoords(q);if(pc&&pc.bad){const e=new Error(pc.bad);e.tip=true;throw e;}if(pc)return[pinItem(pc)];
   if(!S.apiKey)throw new Error('Add your HERE API key on the Truck tab first.');
   const key=q.toLowerCase();
   const u='https://autosuggest.search.hereapi.com/v1/autosuggest?q='+encodeURIComponent(q)+'&at='+at[0]+','+at[1]+'&in=countryCode:GBR&limit=6&lang=en-GB&apiKey='+encodeURIComponent(S.apiKey);
@@ -631,6 +663,11 @@ function markClosed(at){
   if(N.rerouting){N.again='closed';return;}
   N.lastReroute=0;reroute(withCourse(),'closed');
 }
+// HERE has deprecated avoid[features]=difficultTurns. Once it refuses it, the app stops sending it for this session and says so once.
+let dtRefused=false;
+function stripDT(q){return q.replace(/(avoid\[features\]=)([^&]*)/,(m,a,v)=>{const r=v.split(',').filter(x=>x&&x!=='difficultTurns').join(',');return r?a+r:'';}).replace(/&&+/g,'&').replace(/&$/,'');}
+function dtOptional(){if(dtOptional._t&&Date.now()-dtOptional._t<60000)return;dtOptional._t=Date.now();toast('This route was planned without the optional “Avoid difficult turns” preference. Your lorry\'s height, width, length and weight are still checked.',5000);}
+function dtNotice(){toast('HERE no longer accepts “Avoid difficult turns”, so routes are planned without it. Your lorry\'s height, width, length and weight are still checked.',6000);logA('info','Difficult turns not available','HERE no longer accepts this preference; routes are planned without it');}
 async function getRoutes(from,to,dep,alts,pr,via,stop){
   if(!S.apiKey)throw new Error('Add your HERE API key on the Truck tab first.');
   if(!truckReady())throw new Error('Enter your horsebox height, width and length on the Truck tab first, so routes can be checked against them.');
@@ -645,9 +682,26 @@ async function getRoutes(from,to,dep,alts,pr,via,stop){
   const lite='&return=polyline,summary,actions,instructions&lang=en-GB'+altQ+'&'+truckParams(false,pr).join('&');
   // 400: try simpler answers; if even the simplest is refused, try once without the direction of travel. Avoid areas and truck details always stay.
   const fullN=fullSA.replace('streetAttributes&','streetAttributes,notices&'),tiers=N?[fullSA,full,mid,lite]:[fullN,fullSA,full,mid,lite];
-  const fetchJ=async(b,aq)=>{let j;for(const q of tiers){try{j=await hereFetch(b+depQ+(aq==null?q:q.replace(altQ,aq)));break;}catch(e){if(e.status!==400)throw e;if(q===lite){const nb=b.replace(/;course=\d+/,'');if(nb!==b)return fetchJ(nb,aq);throw e;}}}return j;};
+  // 400s: simpler answers first (tiers), then, per request and at most once each: without the deprecated difficultTurns
+  // preference (remembered for the session once HERE is known to refuse it), then without the direction of travel.
+  // Truck dimensions, every other avoid feature and avoid areas always stay; the last real HERE error is thrown.
+  const hasDT=/difficultTurns/.test(tiers[tiers.length-1]);
+  // one tier chain; difficultTurns left out when asked or once HERE is known to refuse it
+  const fetchJ=async(b,aq,dt)=>{dt=dt||dtRefused;let last;
+    for(const q0 of tiers){const q=dt?stripDT(q0):q0;try{return await hereFetch(b+depQ+(aq==null?q:q.replace(altQ,aq)));}catch(e){if(e.status!==400)throw e;last=e;}}
+    throw last;};
+  // all of a request refused (400): change one thing at a time, at most 3 more chains, and only conclude what was shown:
+  // without the course only -> course was the problem (preference kept); without difficultTurns only -> HERE refuses it
+  // (not sent again this session); only without both -> planned without the optional preference this time, no conclusion.
+  // HERE's first error is kept if nothing works.
+  const fetchAll=async(b,aq)=>{try{return await fetchJ(b,aq);}catch(e){if(e.status!==400)throw e;
+    const nb=b.replace(/;course=\d+/,''),hasC=nb!==b,canDT=hasDT&&!dtRefused,next=async(bb,dt)=>{try{return await fetchJ(bb,aq,dt);}catch(x){if(x.status!==400)throw x;return null;}};
+    let j;if(hasC&&(j=await next(nb,false)))return j;
+    if(canDT&&(j=await next(b,true))){if(!dtRefused){dtRefused=true;dtNotice();}return j;}
+    if(canDT&&hasC&&(j=await next(nb,true))){dtOptional();return j;}
+    throw e;}};
   const wantShort=sm&&!N&&!stop; // recommended: also ask for the shortest lorry route and compare all of them
-  const [j,js]=await Promise.all([fetchJ(base),wantShort?fetchJ(base.replace('routingMode=fast','routingMode=short'),'').catch(()=>null):null]);
+  const [j,js]=await Promise.all([fetchAll(base),wantShort?fetchAll(base.replace('routingMode=fast','routingMode=short'),'').catch(()=>null):null]);
   if(js&&js.routes)j.routes=(j.routes||[]).concat(js.routes.map(x=>Object.assign(x,{_short:true})));
   if(!j.routes||!j.routes.length){const n=(j.notices||[]).map(x=>x.title).join(' ');const e=new Error('No lorry route found. '+n);e.noRoute=true;throw e;}
   const snap=Object.assign({},pr),key=profileKey(pr);
@@ -766,7 +820,7 @@ async function carViolations(coords){
   const step=Math.ceil(coords.length/900),trace=coords.filter((_,i)=>i%step===0).map(c=>({lat:c[0],lng:c[1]}));
   const last=coords[coords.length-1];trace.push({lat:last[0],lng:last[1]});
   if(overFree('truck'))return[];countUse('truck');
-  const u=q=>'https://router.hereapi.com/v8/import?transportMode=truck&return='+q+'&'+truckParams(false).join('&')+'&apiKey='+encodeURIComponent(S.apiKey);
+  const tp=truckParams(false).join('&'),u=q=>'https://router.hereapi.com/v8/import?transportMode=truck&return='+q+'&'+(dtRefused?stripDT(tp):tp)+'&apiKey='+encodeURIComponent(S.apiKey);
   const post=q=>fetch(u(q),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({trace})});
   let r=await post('polyline,summary&spans=notices');if(r.status===400){if(overFree('truck'))return[];countUse('truck');r=await post('summary');}
   if(!r.ok)return[];const j=await r.json();const out=new Set(),pts=[];
@@ -795,7 +849,7 @@ function restorePlan(){
   $('useSaved').onclick=()=>useSavedPlan(p);
 }
 function useSavedPlan(p){
-  try{p.r.actions.forEach(a=>a.said={});routes=[p.r];routes.to=p.to;routes.from=p.from;routes.comp=p.comp;routes.avoids=p.avoids;selIdx=0;carSum=null;toSel=p.to;compTarget=p.comp;fuelStop=p.stop||null;$('toIn').value=p.to?p.to.name:'';planVia=(p.via||[]).slice();planVia.to=toSel;loadOk=null;cmpCache=null;
+  try{p.r.actions.forEach(a=>a.said={});routes=[p.r];routes.to=p.to;routes.from=p.from;routes.comp=p.comp;routes.avoids=p.avoids;selIdx=0;carSum=null;toSel=p.to;compTarget=p.comp;fuelStop=p.stop||null;$('toIn').value=p.to?p.to.name:'';planVia=(p.via||[]).slice();planVia.to=toSel;loadOk=null;cmpCache=null;cancelSuggest();syncPin();
     drawRoutes();['startBtn','simBtn','clearBtn'].forEach(id=>$(id).style.display='flex');
     const n=$('savedNote');n.textContent='Using the saved route from '+fmtClock(new Date(p.at))+'. Traffic and restrictions may be out of date.';n.style.display='block';}catch(e){}
 }
@@ -910,6 +964,7 @@ function dropPlan(bump){if(bump)planGen++;fsGen++;routes=[];selIdx=0;carSum=null
   $('v-plan').classList.remove('hasRoute');document.documentElement.classList.remove('hasroute');renderSum();updateReady();renderViaBar();}
 function editVia(fn){if(N)return;fn();planVia.to=toSel;dropPlan(true);clearTimeout(viaT);viaT=setTimeout(function go(){if(planRunning||loadAsking){viaT=setTimeout(go,600);return;}viaT=null;if(toSel)planRoute(true);},1200);drawVia();}
 function addVia(ll){if(N)return;
+  if(!toSel&&!routes.length){if(confirm('Go to this point?\n\nUse it when a place can\'t be found by name. Check the pin is on the right entrance.')){const it=pinItem({lat:ll.lat,lng:ll.lng},'Dropped pin');cancelSuggest();toSel=it;compTarget=null;$('toIn').value=it.name+' ('+it.lat.toFixed(4)+', '+it.lng.toFixed(4)+')';$('toSug').innerHTML='';invalidateRoute();setTimeout(()=>showPin(it),0);toast('Destination set. Tap Find lorry route.',3000);}return;}
   if(!toSel||!(routes.length||viaT||planVia.length)){toast('Find a lorry route first, then long-press the map on the road you want.',4500);return;}
   if(planVia.length>=3){toast('Up to 3 via points. Remove one with the ✕ buttons under the map.',3500);return;}
   editVia(()=>planVia.push({lat:+ll.lat.toFixed(5),lng:+ll.lng.toFixed(5)}));}
@@ -1005,11 +1060,31 @@ function locate(){return new Promise((res,rej)=>{
   const get=(hi,t)=>navigator.geolocation.getCurrentPosition(ok,fail,{enableHighAccuracy:hi,timeout:t,maximumAge:60000});
   get(true,12000);
 });}
-function bindSuggest(inp,box,set){
-  let t,ctl;inp.addEventListener('input',()=>{clearTimeout(t);if(ctl)ctl.abort();set(null);const q=inp.value.trim();if(q.length<3){box.innerHTML='';return;}
-    t=setTimeout(async()=>{ctl=window.AbortController?new AbortController():null;const mine=ctl;try{const items=await suggest(q,here||[50.62,-3.41],mine&&mine.signal);if(mine!==ctl||inp.value.trim()!==q)return;box.innerHTML=items.length?'<div class="sug">'+items.map((it,i)=>'<button data-i="'+i+'">'+esc(it.name)+'<small>'+esc(it.sub)+'</small></button>').join('')+'</div>':'';
-      box.querySelectorAll('button').forEach(b=>b.onclick=()=>{const it=items[+b.dataset.i];inp.value=it.name;set(it);box.innerHTML='';inp.blur();});}catch(e){if(e.name==='AbortError')return;box.innerHTML='<div class="err">'+esc(e.message)+'</div>';}},300);});
+// every suggestion box can be cancelled when the destination or trip is changed some other way (favourite, pin, clear, restore)
+const sugCancels=[];function cancelSuggest(){sugCancels.forEach(f=>f());}
+function bindSuggest(inp,box,set,opts){opts=opts||{};
+  let t,ctl,gen=0;sugCancels.push(()=>{gen++;clearTimeout(t);if(ctl)ctl.abort();box.innerHTML='';});const TIP='Still not there? Type the postcode, paste the coordinates of the lorry entrance from Google Maps (long-press the place there and copy the numbers), or long-press our map to drop a pin.';
+  const same=(a,b)=>a.name.toLowerCase()===b.name.toLowerCase()&&hav([a.lat,a.lng],[b.lat,b.lng])<25; // only the very same point; nearby entrances stay separate
+  inp.addEventListener('input',()=>{clearTimeout(t);if(ctl)ctl.abort();const my=++gen;box.innerHTML='';set(null);const q=inp.value.trim();if(q.length<3)return;
+    t=setTimeout(async()=>{if(my!==gen)return;ctl=window.AbortController?new AbortController():null;const sig=ctl&&ctl.signal;let items=[],fail=null;const pcq=parseCoords(q);
+      try{items=(await suggest(q,here||[50.62,-3.41],sig)).slice();}catch(e){if(e.name==='AbortError'||my!==gen)return;fail=e;}
+      if(my!==gen)return;
+      const draw=state=>{if(my!==gen)return;const exact=!!pcq&&!pcq.bad&&!fail,canMore=!exact&&!(fail&&fail.tip)&&!!S.apiKey;
+        box.innerHTML=(fail?'<div class="err">'+esc(fail.message)+'</div>':'')+'<div class="sug">'+items.map((it,i)=>'<button data-i="'+i+'">'+esc(it.name)+'<small>'+esc(it.sub)+'</small></button>').join('')
+          +(exact?'':state==='busy'?'<div class="hint" style="padding:10px 12px">Searching more places…</div>':state==='done'?'<div class="hint" style="padding:10px 12px">'+(items.length?'':'No places found. ')+esc(TIP)+'</div>'
+            :state==='err'?'<div class="hint" style="padding:10px 12px">Couldn\'t search more places just now. '+esc(TIP)+'</div>'
+            :(canMore?'<button class="more" data-more="1"><b>🔍 Search more places</b><small>HERE places</small></button>':'')+(fail&&!canMore?'<div class="hint" style="padding:10px 12px">'+esc(TIP)+'</div>':''))+'</div>';
+        box.querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>{if(my!==gen)return;const it=items[+b.dataset.i];gen++;if(ctl)ctl.abort();inp.value=it.name;set(it);box.innerHTML='';inp.blur();if(it.pin&&opts.dest)showPin(it);});
+        const mb=box.querySelector('button[data-more]');if(mb)mb.onclick=async()=>{if(my!==gen)return;draw('busy');ctl=window.AbortController?new AbortController():null;
+          try{const extra=await searchMore(q,here||[50.62,-3.41],ctl&&ctl.signal);if(my!==gen)return;extra.forEach(x=>{if(!items.some(o=>same(o,x)))items.push(x);});draw('done');}
+          catch(e){if(e.name==='AbortError'||my!==gen)return;draw('err');}};};
+      draw('');},300);});
 }
+// a pin from numbers or a link: show it on the planning map so the entrance can be checked before planning
+// preview of a destination entered as numbers, link or dropped pin: removed as soon as it is no longer the destination
+// or a planned route (with its own B marker) takes over
+function syncPin(){if(pinMk&&(!toSel||toSel!==pinMk.it||routes.length)){if(pmap)pmap.removeLayer(pinMk);pinMk=null;}}
+let pinMk=null;function showPin(it){if(!pmap)return;if(pinMk)pmap.removeLayer(pinMk);pinMk=L.marker([it.lat,it.lng],{title:'Destination pin',icon:L.divIcon({className:'',html:'<div class="pin">B</div>',iconSize:[30,30],iconAnchor:[15,15]})}).addTo(pmap).bindPopup('Destination pin. Check it is on the lorry entrance; if not, long-press the right spot after clearing the destination.').openPopup();pinMk.it=it;pmap.setView([it.lat,it.lng],16);}
 function renderFavs(){
   const list=[];if(S.home)list.push({name:'Home',lat:S.home.lat,lng:S.home.lng,k:'home'});S.venues.forEach(v=>list.push(Object.assign({},venueDest(v),{name:v.name,venueId:v.id,k:'venue'})));
   (S.recents||[]).forEach(r=>{if(!list.some(x=>x.name===r.name))list.push(Object.assign({},r,{k:'recent'}));});
@@ -1019,7 +1094,7 @@ function renderFavs(){
       +'<option value="" selected>↺ Recent places ('+rec.length+')</option>'+rec.map(([f,i])=>'<option value="'+i+'">'+esc(f.name.length>48?f.name.slice(0,46)+'…':f.name)+'</option>').join('')+'</select><span style="position:absolute;right:14px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--sub);font-size:12px">▼</span></div>':'')
     +list.map((f,i)=>f.k==='recent'?'':'<button class="chip w" style="border:none;min-height:36px" data-i="'+i+'">'+ic[f.k]+esc(f.name)+'</button>').join('')
     +'<button class="chip" id="addShowChip" style="border:none;min-height:36px;background:var(--chip);color:var(--acc)">+ Add show</button>';
-  const pick=f=>{toSel=f;compTarget=f.venueId?{venueId:f.venueId}:null;$('toIn').value=f.name;$('toSug').innerHTML='';invalidateRoute();};
+  const pick=f=>{cancelSuggest();toSel=f;compTarget=f.venueId?{venueId:f.venueId}:null;$('toIn').value=f.name;$('toSug').innerHTML='';invalidateRoute();};
   $('favChips').querySelectorAll('button[data-i]').forEach(b=>{b.onclick=()=>pick(list[+b.dataset.i]);});
   const rs=$('recentSel');if(rs)rs.onchange=()=>{if(rs.value!=='')pick(list[+rs.value]);rs.value='';};
   $('addShowChip').onclick=()=>{show('shows');$('newCompBtn').onclick();};
@@ -1099,7 +1174,7 @@ function fitRoute(s){const box=el=>{const e=$(el);if(!e||!e.offsetParent)return 
   if(isLand()){if(tc)top=Math.max(top,tc.bottom-m.top+12);if(sb)bottom=Math.max(bottom,m.bottom-sb.top+12);if(mc&&mc.offsetParent)right=Math.max(right,m.right-mc.getBoundingClientRect().left+8);}
   else if(mc&&mc.offsetParent)right=Math.max(right,m.right-mc.getBoundingClientRect().left+4);
   pmap.fitBounds(L.latLngBounds(s.coords),{paddingTopLeft:[left,top],paddingBottomRight:[right,bottom]});}
-function drawRoutes(noFit){
+function drawRoutes(noFit){syncPin();
   initPmap();pLayers.forEach(l=>pmap.removeLayer(l));pLayers=[];
   if(showOthers)routes.forEach((r,i)=>{if(i!==selIdx)pLayers.push(L.polyline(r.coords,{color:'#8A94A3',weight:4,opacity:.8,dashArray:'2 8',noClip:true}).addTo(pmap).on('click',()=>{selIdx=i;drawRoutes();}));});
   const s=routes[selIdx];
@@ -1153,9 +1228,23 @@ function renderFeed(){
 
 /* ---------- voice ---------- */
 let muted=false,voice=null;
-function pickVoice(){const vs=speechSynthesis.getVoices();voice=vs.find(v=>v.lang==='en-GB'&&/Daniel|Kate|Serena|Arthur|Martha/.test(v.name))||vs.find(v=>v.lang==='en-GB')||null;}
+// English voices on this phone, British first. The driver picks the clearest on the Truck tab (saved by voiceURI).
+function engVoices(){if(!('speechSynthesis'in window))return[];const vs=(speechSynthesis.getVoices()||[]).filter(v=>/^en([-_]|$)/i.test(v.lang||''));
+  const rank=v=>(/en[-_]GB/i.test(v.lang)?0:/en[-_](IE|AU|NZ)/i.test(v.lang)?1:2)+(/enhanced|premium|neural|natural/i.test(v.name)?-0.5:0);
+  return vs.slice().sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name));}
+// default: a voice on the phone itself (works without signal), British first
+function pickVoice(){const vs=engVoices(),loc=vs.filter(v=>v.localService!==false);const saved=S.prefs.voiceURI&&vs.find(v=>v.voiceURI===S.prefs.voiceURI);
+  voice=saved||loc.find(v=>/en[-_]GB/i.test(v.lang)&&/Daniel|Kate|Serena|Arthur|Martha/.test(v.name))||loc.find(v=>/en[-_]GB/i.test(v.lang))||loc[0]||vs[0]||null;
+  voiceMissing=!!(S.prefs.voiceURI&&!saved&&vs.length);renderVoices();}
+let voiceMissing=false;
+function renderVoices(){const sel=$('voiceSel');if(!sel)return;const vs=engVoices();
+  sel.innerHTML=vs.length?vs.map(v=>'<option value="'+esc(v.voiceURI)+'"'+(voice&&v.voiceURI===voice.voiceURI?' selected':'')+'>'+esc(v.name)+' · '+esc(v.lang)+(v.localService===false?' · needs internet':'')+'</option>').join(''):'<option value="">Phone\'s default voice (no English voices listed yet)</option>';
+  const n=$('voiceNote');if(n){n.textContent=voiceMissing?'Your saved voice isn\'t available on this phone now, so '+(voice?voice.name:'the phone\'s default voice')+' is used. Pick another, or download it again in iPhone Settings.':voice&&voice.localService===false?'This voice needs internet: with no signal the phone may use another voice.':'';n.style.display=n.textContent?'block':'none';}
+  const rs=$('voiceRate');if(rs)rs.value=String(S.prefs.voiceRate||1);}
+function sayTest(){if(!('speechSynthesis'in window)){toast('Spoken directions are not available on this browser.');return;}try{speechSynthesis.cancel();}catch(e){}
+  const u=new SpeechSynthesisUtterance('In 300 yards, turn left onto the B 3 1 7 4. Then, at the roundabout, take the second exit.');u.lang=voice?voice.lang:'en-GB';if(voice)u.voice=voice;u.rate=S.prefs.voiceRate||1;speechSynthesis.speak(u);}
 if('speechSynthesis'in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice;}
-function speak(t){if(muted||!S.prefs.voice||!('speechSynthesis'in window))return;const u=new SpeechSynthesisUtterance(t);u.lang='en-GB';if(voice)u.voice=voice;u.rate=1;speechSynthesis.speak(u);}
+function speak(t){if(muted||!S.prefs.voice||!('speechSynthesis'in window))return;const u=new SpeechSynthesisUtterance(t);u.lang=voice?voice.lang:'en-GB';if(voice)u.voice=voice;u.rate=S.prefs.voiceRate||1;speechSynthesis.speak(u);}
 
 /* ---------- navigation engine ---------- */
 let N=null,watchId=null,simT=null,wake=null;
@@ -1395,7 +1484,7 @@ function endDrive(arrived){
 }
 let planGen=0,planRunning=0;const STALE='__stale__';
 function invalidateRoute(){
-  if(N)return;planGen++;loadOk=null;cmpCache=null;clearVia();
+  if(N)return;planGen++;loadOk=null;cmpCache=null;clearVia();setTimeout(syncPin,0);
   if(!routes.length)return;fuelStop=null;$('fuelBox').style.display='none';$('offBox').style.display='none';$('readyBox').style.display='none';
   routes=[];selIdx=0;carSum=null;delete S.plan;save();
   if(pmap){pLayers.forEach(l=>pmap.removeLayer(l));}pLayers=[];
@@ -1404,7 +1493,7 @@ function invalidateRoute(){
   $('planErr').textContent='Trip changed. Tap Find lorry route to plan it again.';renderViaBar();
 }
 function clearPlan(){
-  loadOk=null;cmpCache=null;clearVia();fsGen++;fuelPending=null;
+  loadOk=null;cmpCache=null;clearVia();cancelSuggest();setTimeout(syncPin,0);fsGen++;fuelPending=null;
   fuelStop=null;$('fuelBox').style.display='none';$('offBox').style.display='none';$('readyBox').style.display='none';routes=[];selIdx=0;compTarget=null;carSum=null;toSel=null;fromSel=null;S.last=null;save();
   if(pmap){pLayers.forEach(l=>pmap.removeLayer(l));}pLayers=[];
   if(dmap&&dRoute){dmap.removeLayer(dRoute);dRoute=null;}
@@ -1414,7 +1503,7 @@ function clearPlan(){
 }
 
 /* ---------- truck view ---------- */
-const PREFS=[['turns','Avoid difficult turns'],['uturns','Avoid U-turns'],['dirt','Avoid unpaved and dirt roads'],['ferry','Avoid ferries'],['tunnel','Avoid tunnels'],['motorway','Avoid motorways']];
+const PREFS=[['turns','Avoid “difficult” turns (an optional HERE preference based on junction angles, being retired by HERE; it can cause unwanted detours. It is not a lorry restriction: your height, width, length and weight are always checked.)'],['uturns','Avoid U-turns'],['dirt','Avoid unpaved and dirt roads'],['ferry','Avoid ferries'],['tunnel','Avoid tunnels'],['motorway','Avoid motorways']];
 const PREFS2=[['traffic','Live traffic on the map and traffic alerts'],['voice','Spoken directions'],['smooth','Smooth mode warnings with horses on board']];
 function togHtml(list){return list.map(([k,t])=>'<button class="tog" data-k="'+k+'" aria-pressed="'+!!S.prefs[k]+'"><span>'+t+'</span><span class="sw"><i></i></span></button>').join('');}
 function loadTruck(){
@@ -1431,6 +1520,9 @@ function resetTrip(){loadOk=null;const t=S.truck;t.horses=0;t.aboard=[];t.extras
 function truckLine(){const t=S.truck;$('truckLine').innerHTML=truckReady()?esc(t.h.toFixed(2)+' m · '+weightTxt(true)+(t.horses?' · '+(named()&&t.aboard&&t.aboard.length&&t.aboard.length<=2?aboardNames(t.aboard).join(' & '):t.horses+' horse'+(t.horses>1?'s':'')):''))+' <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>':'Set up truck ›';
   const rb=$('readyBar');if(rb)updateReady();if(typeof renderTruckCard==='function'&&$('truckCard'))renderTruckCard();}
 
+$('voiceSel').onchange=()=>{S.prefs.voiceURI=$('voiceSel').value||null;save();pickVoice();sayTest();};
+$('voiceRate').onchange=()=>{S.prefs.voiceRate=+$('voiceRate').value||1;save();sayTest();};
+$('voiceTest').onclick=sayTest;
 $('saveTruck').onclick=()=>{
   loadOk=null;cmpCache=null; // truck details changed: the load is confirmed again before the next plan
   const errs=[];const num=(id,min,max,label,opt)=>{const raw=$(id).value.trim();if(raw===''){if(!opt)errs.push(label+' is missing');return null;}const v=parseFloat(raw);if(isNaN(v)||v<min||v>max){errs.push(label+' must be '+min+'–'+max);return null;}return v;};
@@ -1564,9 +1656,11 @@ function icsFor(c,v){
 }
 function goDrive(c,toHome){
   const v=S.venues.find(x=>x.id===c.venueId);if(!v)return;
+  if(toHome&&!S.home){toast('Set your home first (Shows tab, Set home here).');return;}
+  cancelSuggest();
   if(toHome){if(!S.home){toast('Set your home first (Shows tab, Set home here).');return;}toSel={name:'Home',lat:S.home.lat,lng:S.home.lng};fromSel=Object.assign({},venueDest(v),{name:v.name});$('fromIn').value=v.name;compTarget=null;}
   else{toSel=Object.assign({},venueDest(v),{name:v.name,venueId:v.id});fromSel=null;$('fromIn').value='';compTarget={venueId:v.id,compId:c.id};}
-  $('toIn').value=toSel.name;$('depIn').value='';show('plan');planRoute();
+  $('toIn').value=toSel.name;$('depIn').value='';invalidateRoute();syncPin();show('plan');planRoute();
 }
 function renderShows(){
   $('homeName').textContent=S.home?S.home.name:'Current location';
@@ -1790,7 +1884,7 @@ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>show(b.datase
 
 /* ---------- wire up ---------- */
 bindSuggest($('fromIn'),$('fromSug'),v=>{fromSel=v;invalidateRoute();});
-bindSuggest($('toIn'),$('toSug'),v=>{toSel=v;compTarget=null;invalidateRoute();});
+bindSuggest($('toIn'),$('toSug'),v=>{toSel=v;compTarget=null;invalidateRoute();},{dest:true});
 $('routeBtn').onclick=planRoute;
 $('startBtn').onclick=()=>startDrive(false);
 $('simBtn').onclick=()=>startDrive(true);
@@ -1885,12 +1979,12 @@ $('depIn').onchange=()=>{updateTimeLbl();invalidateRoute();};$('depIn').oninput=
 $('timeNow').onclick=()=>{invalidateRoute();$('depIn').value='';setTimeMode('leave');updateTimeLbl();$('timeBox').style.display='none';$('timeBtn').setAttribute('aria-expanded','false');};
 /* from: my location / pick on map, swap */
 $('fromPin').onclick=()=>{const b=$('fromPick');b.style.display=b.style.display==='none'?'flex':'none';};
-$('fromMe').onclick=()=>{fromSel=null;invalidateRoute();$('fromIn').value='';$('fromSug').innerHTML='';$('fromPick').style.display='none';toast('Starting from your current location',2000);};
+$('fromMe').onclick=()=>{cancelSuggest();fromSel=null;invalidateRoute();$('fromIn').value='';$('fromSug').innerHTML='';$('fromPick').style.display='none';toast('Starting from your current location',2000);};
 let fromMarker=null;
-$('fromMap').onclick=()=>{$('fromPick').style.display='none';initPmap();$('pmap').scrollIntoView({behavior:'smooth',block:'center'});toast('Tap the map where you are starting from',4000);
-  pmap.once('click',e=>{fromSel={name:'Pinned point',lat:e.latlng.lat,lng:e.latlng.lng};invalidateRoute();$('fromIn').value='Pinned point ('+e.latlng.lat.toFixed(4)+', '+e.latlng.lng.toFixed(4)+')';
+$('fromMap').onclick=()=>{cancelSuggest();$('fromPick').style.display='none';initPmap();$('pmap').scrollIntoView({behavior:'smooth',block:'center'});toast('Tap the map where you are starting from',4000);
+  pmap.once('click',e=>{cancelSuggest();fromSel={name:'Pinned point',lat:e.latlng.lat,lng:e.latlng.lng};invalidateRoute();$('fromIn').value='Pinned point ('+e.latlng.lat.toFixed(4)+', '+e.latlng.lng.toFixed(4)+')';
     if(fromMarker)pmap.removeLayer(fromMarker);fromMarker=L.circleMarker(e.latlng,{radius:8,color:'#F2F4F7',fillColor:'#7FB4FF',fillOpacity:1,weight:3}).addTo(pmap);toast('Start point set',1500);});};
-$('swapBtn').onclick=()=>{
+$('swapBtn').onclick=()=>{cancelSuggest();
   const f=fromSel||(here?{name:'My location',lat:here[0],lng:here[1]}:null),t=toSel;
   if(!t){toast('Choose a destination first',2000);return;}
   if(!f){toast('Waiting for your location — try again in a moment',2500);return;}
