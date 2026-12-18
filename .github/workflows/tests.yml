@@ -22,3 +22,16 @@ jobs:
           test -x /usr/bin/google-chrome
       - name: Run browser tests
         run: tests/run_all.sh
+  windows-fuel:
+    # native checks for tools/windows/fuel_win.py: real DPAPI with dummy keys, msvcrt lock, real Task Scheduler
+    # (separate test task, removed at the end). No credentials, no publishing.
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Offline publisher checks
+        run: python tests/run43.py
+      - name: Native Windows checks
+        run: python tests/windows_native.py

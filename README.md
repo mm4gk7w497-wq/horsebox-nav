@@ -94,12 +94,12 @@ Re-routes while you're driving are always allowed. You can change the free amoun
    - **Save entrance at my location** at the lorry gate, so routes end there instead of the postal address.
    - Venue notes are read out as you arrive.
 
-## 7. Diesel prices (from your Windows PC, with the Mac as a backup)
+## 7. Diesel prices (from your Windows PC; the Mac as a backup)
 Prices come free from the government's **Fuel Finder** service. It refuses requests from GitHub's servers and from web apps on the phone, so a small job on a computer at home downloads South West diesel prices and uploads them for the app. It can only do that while that computer is on, you are signed in and it has internet.
 
-You need, once: a Fuel Finder account (developer.fuel-finder.service.gov.uk) with its Client ID and Client Secret, and a **new** GitHub fine-grained token used only for this: repository **horsebox-nav** only, permission **Contents: Read and write**, nothing else, with an expiry date. Don't reuse a token from anything else. Note: GitHub can't limit a token to some branches, so this token could also change `main` (the live app) if it leaked. The program itself only ever writes the `fuel-data` and `fuel-status` branches; protecting `main` with a GitHub rule is the owner's decision.
+You need, once: a Fuel Finder account (developer.fuel-finder.service.gov.uk) with its Client ID and Client Secret, and a **new** GitHub fine-grained token used only for this: repository **horsebox-nav** only, permission **Contents: Read and write**, nothing else, with an expiry date. Don't reuse a token from anything else. GitHub can't limit a token to some branches. The program itself only ever writes the `fuel-data` and `fuel-status` branches, and `main` (the live app) is protected by the **Protect main** rule (changes only through a pull request, no force-push or deletion). That token can't open pull requests, but if it leaked it could still change a pull request's branch and merge a pull request that is already open. So keep it only on the PC, give it a short expiry (for example 90 days) and delete it on GitHub straight away if the PC is lost or you suspect a problem.
 
-**Windows PC (main)**
+**Windows PC (primary)**
 - **Set up once**, in PowerShell. Use the exact commit and SHA-256 given for the approved version (never `main`, never `| iex`):
   ```
   $d="$env:LOCALAPPDATA\HorseboxFuel"; mkdir $d -Force; cd $d
@@ -112,9 +112,11 @@ You need, once: a Fuel Finder account (developer.fuel-finder.service.gov.uk) wit
 - **Keys:** saved in that folder, encrypted for your Windows user (DPAPI), never in the repository. DPAPI stops other users and copied files from reading them, not programs running as you.
 - **Update now:** `schtasks /Run /TN "Horsebox Nav fuel prices"` · **Log:** `%LOCALAPPDATA%\HorseboxFuel\fuel.log` · **New keys:** `py fuel_win.py --keys` in that folder.
 - **Remove:** `py fuel_win.py --uninstall` in that folder. It removes the task, the keys and its files. It doesn't cancel the GitHub token: delete it on GitHub (Settings → Developer settings → Fine-grained tokens) if you no longer need it.
-- **If prices stop updating:** the app shows when diesel prices were last updated and hides them once they are more than 2 days old. `fuel.log` says whether the download (exit 1) or the upload to GitHub (exit 2) failed; the published status is only up to date after both worked.
+- **If prices stop updating:** the app shows when diesel prices were last updated and hides them once they are more than 2 days old. `fuel.log` says what happened: exit 1 = the download from Fuel Finder failed (the failure is still reported in the published status, and the last prices stay); exit 2 = the upload to GitHub failed (nothing new was published, so the published status may still describe an earlier run).
 
-Both computers may run: each upload is skipped if newer prices are already published, so an older download never replaces a newer one. The Mac is kept as a backup.
+**One computer at a time.** Use the Windows PC as the active one. Once it has published successfully, pause the Mac job so the two don't overwrite each other (each upload replaces the last one; the PC skips an upload when newer prices are already there, but that check is best effort, not a guarantee). The Mac job stays installed as a backup:
+- pause on the Mac: `launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/uk.horsebox.fuel.plist`
+- turn it back on (for example if the PC is replaced): `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/uk.horsebox.fuel.plist`
 
 **Mac**
 - **Set up once:** run this in Terminal:
