@@ -17,6 +17,8 @@ import importlib.util, json, os, sys, time, types
 path, cfg = sys.argv[1], json.load(open(sys.argv[2]))
 spec = importlib.util.spec_from_file_location('fuel_win', path); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 m.TESTING = True
+if not sys.stdin.isatty():                      # Windows getpass reads the console, not piped input
+    m.getpass.getpass = lambda prompt='': sys.stdin.readline().rstrip('\r\n')
 m.DIR = os.path.dirname(os.path.abspath(path))
 if cfg.get('api'): m.API = cfg['api']
 if cfg.get('raw'): m.RAW = cfg['raw']
