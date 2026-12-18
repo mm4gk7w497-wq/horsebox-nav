@@ -362,5 +362,5 @@ def main(argv):
 
 if __name__ == '__main__':
     rc = main(sys.argv)
-    say('Finished with exit code', rc)
+    if os.path.isdir(DIR) and not (rc == OK and '--uninstall' in sys.argv): say('Finished with exit code', rc)
     sys.exit(rc)

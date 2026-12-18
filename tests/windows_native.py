@@ -82,10 +82,12 @@ chk('4 pythonw.exe found for a windowless task', 'HIDDEN True' in r.stdout, r.st
 chk('4 task XML accepted by the real Task Scheduler', "(0, 'SUCCESS" in r.stdout, r.stdout + r.stderr)
 q = subprocess.run(['schtasks', '/Query', '/TN', TASK, '/XML'], capture_output=True, text=True)
 x = q.stdout
-chk('4 registered task keeps 2-hour repetition, sign-in trigger, catch-up, one instance, 15-minute limit, network, least privilege',
-    all(s in x for s in ('<Interval>PT2H</Interval>', '<LogonTrigger>', '<Delay>PT3M</Delay>', '<StartWhenAvailable>true</StartWhenAvailable>',
-                         '<MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>', '<ExecutionTimeLimit>PT15M</ExecutionTimeLimit>',
-                         '<RunOnlyIfNetworkAvailable>true</RunOnlyIfNetworkAvailable>', 'LeastPrivilege')), x[:1500])
+want = ('<Interval>PT2H</Interval>', '<LogonTrigger>', '<Delay>PT3M</Delay>', '<StartWhenAvailable>true</StartWhenAvailable>',
+        '<MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>', '<ExecutionTimeLimit>PT15M</ExecutionTimeLimit>',
+        '<RunOnlyIfNetworkAvailable>true</RunOnlyIfNetworkAvailable>', 'LeastPrivilege')
+missing = [w for w in want if w not in x]
+print('INFO registered task XML:'); print(x)
+chk('4 registered task keeps 2-hour repetition, sign-in trigger, catch-up, one instance, 15-minute limit, network, least privilege', not missing, missing)
 subprocess.run(['schtasks', '/Run', '/TN', TASK], capture_output=True, text=True)
 for _ in range(60):
     if os.path.exists(os.path.join(D, 'ran.txt')): break
@@ -94,6 +96,8 @@ for _ in range(60):
 print('INFO 4 task started by Task Scheduler and ran pythonw: ' + ('yes' if os.path.exists(os.path.join(D, 'ran.txt')) else 'no (no interactive session on this runner)'))
 
 # 5 uninstall with the real scheduler: present -> deleted -> confirmed absent, files removed
+try: os.remove(os.path.join(D, 'ran.txt'))
+except OSError: pass
 open(os.path.join(D, 'fuel_sync.py'), 'w').write('# placeholder')
 rc, out = harn('--uninstall')
 q = subprocess.run(['schtasks', '/Query', '/TN', TASK], capture_output=True, text=True)

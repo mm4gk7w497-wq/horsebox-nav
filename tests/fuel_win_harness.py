@@ -68,5 +68,5 @@ if cfg.get('hold'):
     sys.exit(0)
 
 rc = m.main([path] + sys.argv[3:])
-m.say('Finished with exit code', rc)
+if os.path.isdir(m.DIR) and not (rc == m.OK and '--uninstall' in sys.argv): m.say('Finished with exit code', rc)
 sys.exit(rc)
