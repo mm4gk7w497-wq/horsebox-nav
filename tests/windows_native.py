@@ -84,8 +84,8 @@ q = subprocess.run(['schtasks', '/Query', '/TN', TASK, '/XML'], capture_output=T
 x = q.stdout
 want = ('<Interval>PT2H</Interval>', '<LogonTrigger>', '<Delay>PT3M</Delay>', '<StartWhenAvailable>true</StartWhenAvailable>',
         '<MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>', '<ExecutionTimeLimit>PT15M</ExecutionTimeLimit>',
-        '<RunOnlyIfNetworkAvailable>true</RunOnlyIfNetworkAvailable>', 'LeastPrivilege')
-missing = [w for w in want if w not in x]
+        '<RunOnlyIfNetworkAvailable>true</RunOnlyIfNetworkAvailable>')
+missing = [w for w in want if w not in x] + (['not least privilege'] if 'HighestAvailable' in x else [])   # Windows omits the default LeastPrivilege
 print('INFO registered task XML:'); print(x)
 chk('4 registered task keeps 2-hour repetition, sign-in trigger, catch-up, one instance, 15-minute limit, network, least privilege', not missing, missing)
 subprocess.run(['schtasks', '/Run', '/TN', TASK], capture_output=True, text=True)
