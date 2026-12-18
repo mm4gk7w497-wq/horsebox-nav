@@ -15,7 +15,9 @@ config.json keys (all optional):
 import importlib.util, json, os, sys, time, types
 
 path, cfg = sys.argv[1], json.load(open(sys.argv[2]))
-spec = importlib.util.spec_from_file_location('fuel_win', path); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+import importlib.machinery
+ldr = importlib.machinery.SourceFileLoader('fuel_win', path)          # works for fuel_win.py.new too
+spec = importlib.util.spec_from_loader('fuel_win', ldr); m = importlib.util.module_from_spec(spec); m.__file__ = path; ldr.exec_module(m)
 m.TESTING = True
 if not sys.stdin.isatty():                      # Windows getpass reads the console, not piped input
     m.getpass.getpass = lambda prompt='': sys.stdin.readline().rstrip('\r\n')
@@ -55,6 +57,7 @@ if cfg.get('stub_mode'):
         sec, cid = os.environ['FUEL_FINDER_CLIENT_SECRET'], os.environ['FUEL_FINDER_CLIENT_ID']
         now = datetime.datetime.utcnow().replace(microsecond=0).isoformat() + 'Z'
         print('token ok'); print('debug: client', cid, 'secret', sec)          # fuel_sync prints; must be hidden
+        print('x' * 290 + sec + ' tail')                                  # secret across the 300-character cut
         if sm == 'ok': json.dump({'updated': now, 'stations': [{'id': 1}, {'id': 2}]}, open('fuel.json', 'w'))
         json.dump({'at': now, 'from': where, 'ok': sm == 'ok', 'error': '' if sm == 'ok' else 'HTTP 500 for x with ' + sec,
                    'log': ['token ok', 'id ' + cid + ' secret ' + sec]}, open('status.json', 'w'))

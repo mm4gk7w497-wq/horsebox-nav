@@ -36,27 +36,28 @@ class H(http.server.BaseHTTPRequestHandler):
     do_GET = do_POST = do_PATCH = _do
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H); threading.Thread(target=srv.serve_forever, daemon=True).start()
 URL = 'http://127.0.0.1:%d' % srv.server_port
-T = tempfile.mkdtemp(); D = os.path.join(T, 'HorseboxFuel'); os.makedirs(D); shutil.copy(SRC, D)
+T = tempfile.mkdtemp(); D = os.path.join(T, 'HorseboxFuel'); os.makedirs(D); shutil.copy(SRC, os.path.join(D, 'fuel_win.py.new'))   # README: downloaded as .new, checked, then --install
 SCHLOG = os.path.join(T, 'sch.log'); SCHFAIL = os.path.join(T, 'sch.fail'); MODE = os.path.join(T, 'mode'); open(MODE, 'w').write('ok')
 HARN = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fuel_win_harness.py')
 BASE = {'api': URL, 'raw': URL + '/raw', 'dpapi': 'fake', 'schtasks_log': SCHLOG, 'schtasks_fail': SCHFAIL, 'stub_mode': MODE}
 ENV = dict(os.environ, PYTHONDONTWRITEBYTECODE='1')
 KEYIN = 'CID-123456\nSECRET-abcdef\nghp_TOKEN-xyz\n'
-def fw(*a, inp='', **over):
+def fw(*a, inp='', prog='fuel_win.py', cwd=None, **over):
     c = dict(BASE, **over); cf = os.path.join(T, 'cfg.json'); json.dump(c, open(cf, 'w'))
-    r = subprocess.run([sys.executable, HARN, os.path.join(D, 'fuel_win.py'), cf, *a], input=inp, capture_output=True, text=True, env=ENV, timeout=60)
+    r = subprocess.run([sys.executable, HARN, os.path.join(D, prog), cf, *a], input=inp, capture_output=True, text=True, env=ENV, timeout=60, cwd=cwd)
     return r.returncode, r.stdout + r.stderr
 def log(): return open(os.path.join(D, 'fuel.log')).read() if os.path.exists(os.path.join(D, 'fuel.log')) else ''
 def writes(): return [(m, p) for m, p, a, b in G['reqs'] if m in ('POST', 'PATCH')]
 
 # 1 bad commit / tampered fuel_sync: nothing installed
-rc, out = fw('--install', 'main'); chk('1 install refuses a branch name (needs an exact commit)', rc == 4 and not G['reqs'], out[-200:])
-G['sync'] = SYNC + b'\n# changed'; rc, out = fw('--install', REF, inp=KEYIN)
+rc, out = fw('--install', 'main', prog='fuel_win.py.new'); chk('1 install refuses a branch name (needs an exact commit)', rc == 4 and not G['reqs'], out[-200:])
+G['sync'] = SYNC + b'\n# changed'; rc, out = fw('--install', REF, inp=KEYIN, prog='fuel_win.py.new')
 chk('1 changed fuel_sync.py refused: no keys asked, no task, nothing published', rc == 4 and 'does not match' in out and not os.path.exists(os.path.join(D, 'keys.bin')) and not os.path.exists(SCHLOG) and not writes(), out[-300:])
 # 2 good install: keys encrypted, task registered, first run publishes to the fuel branches only
 G['sync'] = SYNC; real_sync_seen = []
 orig = H._do
-open(MODE, 'w').write('fail'); rc, out = fw('--install', REF, inp=KEYIN)
+open(MODE, 'w').write('fail'); rc, out = fw('--install', REF, inp=KEYIN, prog='fuel_win.py.new')
+chk('2 first install put the checked program in place (fuel_win.py), .new gone', os.path.exists(os.path.join(D, 'fuel_win.py')) and not os.path.exists(os.path.join(D, 'fuel_win.py.new')), os.listdir(D))
 chk('2 install fetched fuel_sync.py from the exact commit', any(p == f'/raw/mm4gk7w497-wq/horsebox-nav/{REF}/tools/fuel_sync.py' for m, p, a, b in G['reqs']), out[-300:])
 kb = open(os.path.join(D, 'keys.bin'), 'rb').read() if os.path.exists(os.path.join(D, 'keys.bin')) else b''
 chk('2 keys saved, not readable as plain text', kb and b'SECRET-abcdef' not in kb and b'ghp_TOKEN' not in kb)
@@ -76,6 +77,7 @@ chk('3 run publishes prices and status; absent branches created', rc == 0 and le
 st = G['files'][('fuel-status', 'status.json')].decode()
 chk('3 published status hides the secret, client id and token', 'SECRET-abcdef' not in st and 'CID-123456' not in st and 'ghp_TOKEN' not in st and '***' in st, st[:300])
 chk('3 what fuel_sync prints is logged with the secrets hidden', 'debug: client *** secret ***' in log() and 'SECRET-abcdef' not in log() + out and 'CID-123456' not in log() + out, log()[-300:])
+chk('3 a secret at the 300-character cut is hidden, not partly kept', 'SECRET-a' not in log() and 'SECRET' not in log(), log()[-400:])
 time.sleep(1.1); G['reqs'].clear(); rc, out = fw('--run')
 chk('3 next run updates the branches (PATCH), no create', rc == 0 and not [p for m, p in writes() if p.endswith('/git/refs')] and len([p for m, p in writes() if m == 'PATCH']) == 2, writes())
 # 4 a newer publish (e.g. the Mac) is never replaced by an older snapshot
@@ -130,13 +132,24 @@ r = subprocess.run([sys.executable, os.path.join(D, 'fuel_win.py'), '--run'], ca
 chk('10 not on Windows: refused (exit 4) before anything else', r.returncode == 4 and ('for Windows' in r.stdout + r.stderr or os.name == 'nt'), r.stdout[-200:])
 # 10b the newer-data check is best effort: a publish landing between the check and the upload is not prevented
 chk('10b documented: only one active publisher (README) - newer() says best effort', 'Best effort only' in src)
+# 12 update to a new version: wrong fuel_sync -> the running program is untouched; good -> replaced in one step
+open(MODE, 'w').write('ok'); old = open(os.path.join(D, 'fuel_win.py'), 'rb').read()
+open(os.path.join(D, 'fuel_win.py.new'), 'wb').write(old + b'\n# version 2\n')
+G['sync'] = SYNC + b'\n# tampered'; rc, out = fw('--install', REF, prog='fuel_win.py.new')
+chk('12 update refused (fuel_sync mismatch): installed program unchanged, nothing published', rc == 4 and open(os.path.join(D, 'fuel_win.py'), 'rb').read() == old, (rc, out[-200:]))
+G['sync'] = SYNC; open(SCHLOG, 'w').close(); rc, out = fw('--install', REF, prog='fuel_win.py.new')
+chk('12 update accepted: program replaced, .new removed, keys kept (not asked), task re-registered', rc == 0 and open(os.path.join(D, 'fuel_win.py'), 'rb').read().endswith(b'# version 2\n') and not os.path.exists(os.path.join(D, 'fuel_win.py.new')) and 'already saved' in out and "'/Create'" in open(SCHLOG).read(), (rc, out[-300:]))
+# 13 prices published but the status upload fails: exit 2 and says so
+G['fail'] = {'PATCH /repos/mm4gk7w497-wq/horsebox-nav/git/refs/heads/fuel-status': (500, 'x')}; G['files'].pop(('fuel-data', 'fuel.json'), None); G['files'].pop(('fuel-status', 'status.json'), None)
+G['refs'].update({'fuel-data': 1, 'fuel-status': 1}); time.sleep(1.1); rc, out = fw('--run'); G['fail'] = {}
+chk('13 data published, status failed: exit 2, log says prices are live', rc == 2 and ('fuel-data', 'fuel.json') in G['files'] and 'Prices were published, but the status upload failed' in out, (rc, out[-300:]))
 # 11 uninstall: query error / delete failure stop before anything is removed; success removes everything
 rc, out = fw('--uninstall', schtasks_query_error=True)
 chk('11 task check fails (not "not found"): exit 4, nothing removed', rc == 4 and 'Could not check' in out and os.path.exists(os.path.join(D, 'keys.bin')), out[-200:])
 open(SCHFAIL, 'w').write('/Delete'); rc, out = fw('--uninstall')
 chk('11 task removal fails: exit 4, nothing else removed', rc == 4 and 'Could not remove the scheduled task' in out and os.path.exists(os.path.join(D, 'keys.bin')) and os.path.exists(os.path.join(D, 'fuel_win.py')), out[-200:])
 os.remove(SCHFAIL); open(SCHLOG, 'w').close(); os.makedirs(os.path.join(D, 'run-leftover'), exist_ok=True)
-rc, out = fw('--uninstall'); s2 = open(SCHLOG).read()
-chk('11 uninstall: task deleted and confirmed gone, folder removed, token revocation explained', rc == 0 and "'/Delete'" in s2 and s2.count("'/Query'") == 2 and not os.path.exists(D) and 'GitHub token still works' in out, (rc, s2, out[-200:]))
+rc, out = fw('--uninstall', cwd=D); s2 = open(SCHLOG).read()
+chk('11 uninstall (started from inside the folder): task deleted and confirmed gone, folder removed, token revocation explained', rc == 0 and "'/Delete'" in s2 and s2.count("'/Query'") == 2 and not os.path.exists(D) and 'GitHub token still works' in out, (rc, s2, out[-200:]))
 srv.shutdown(); shutil.rmtree(T, ignore_errors=True)
 print('ALL OK' if not fails else f'{fails} FAILED'); sys.exit(1 if fails else 0)

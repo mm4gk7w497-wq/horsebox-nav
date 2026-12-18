@@ -100,23 +100,31 @@ Prices come free from the government's **Fuel Finder** service. It refuses reque
 You need, once: a Fuel Finder account (developer.fuel-finder.service.gov.uk) with its Client ID and Client Secret, and a **new** GitHub fine-grained token used only for this: repository **horsebox-nav** only, permission **Contents: Read and write**, nothing else, with an expiry date. Don't reuse a token from anything else. GitHub can't limit a token to some branches. The program itself only ever writes the `fuel-data` and `fuel-status` branches, and `main` (the live app) is protected by the **Protect main** rule (changes only through a pull request, no force-push or deletion). That token can't open pull requests, but if it leaked it could still change a pull request's branch and merge a pull request that is already open. So keep it only on the PC, give it a short expiry (for example 90 days) and delete it on GitHub straight away if the PC is lost or you suspect a problem.
 
 **Windows PC (primary)**
-- **Set up once**, in PowerShell. Use the exact commit and SHA-256 given for the approved version (never `main`, never `| iex`):
+- **Set up, or update to a new version**, in PowerShell. Use the exact commit and SHA-256 given for the approved version (never `main`, never `| iex`). The download goes to a separate file and is checked before anything uses it; the program the task runs is only replaced after every check has passed:
+  <!-- fuel-win-steps:start -->
   ```
-  $d="$env:LOCALAPPDATA\HorseboxFuel"; mkdir $d -Force; cd $d
-  curl.exe -fsSLo fuel_win.py https://raw.githubusercontent.com/mm4gk7w497-wq/horsebox-nav/<COMMIT>/tools/windows/fuel_win.py
-  (Get-FileHash fuel_win.py).Hash          # must match the SHA-256 given; if not, stop
-  py fuel_win.py --install <COMMIT>
+  $d="$env:LOCALAPPDATA\HorseboxFuel"; mkdir $d -Force | Out-Null; cd $d
+  Remove-Item fuel_win.py.new -ErrorAction SilentlyContinue
+  curl.exe -fsSLo fuel_win.py.new https://raw.githubusercontent.com/mm4gk7w497-wq/horsebox-nav/<COMMIT>/tools/windows/fuel_win.py
+  if ($LASTEXITCODE -ne 0) { Remove-Item fuel_win.py.new -ErrorAction SilentlyContinue; throw 'Download failed - nothing changed' }
+  if ((Get-FileHash fuel_win.py.new -Algorithm SHA256).Hash -ne '<SHA256>') { Remove-Item fuel_win.py.new; throw 'Wrong file - nothing changed' }
+  py fuel_win.py.new --install <COMMIT>
   ```
-  If `py` isn't found, install Python first: `winget install -e --id Python.Python.3.12`, then open PowerShell again. `--install` fetches `fuel_sync.py` from the same commit and refuses it unless it matches the checked version, asks for the three keys, creates the task **Horsebox Nav fuel prices** and runs a first download. Nothing updates itself later; a new version means repeating these steps with the new commit.
+  <!-- fuel-win-steps:end -->
+  If `py` isn't found, install Python first: `winget install -e --id Python.Python.3.12`, then open PowerShell again. `--install` waits for any running update, fetches `fuel_sync.py` from the same commit and refuses it unless it matches the checked version, then puts the new program in place, asks for the three keys (first time only), creates or updates the task **Horsebox Nav fuel prices** and runs a download. If anything fails, the previous version stays as it was. Nothing updates itself.
 - **What runs:** every 2 hours and 3 minutes after you sign in, without a window. A run missed while the PC was off or asleep normally starts once it is back on and you're signed in, but that isn't guaranteed to be immediate. Only one update runs at a time.
 - **Keys:** saved in that folder, encrypted for your Windows user (DPAPI), never in the repository. DPAPI stops other users and copied files from reading them, not programs running as you.
 - **Update now:** `schtasks /Run /TN "Horsebox Nav fuel prices"` · **Log:** `%LOCALAPPDATA%\HorseboxFuel\fuel.log` · **New keys:** `py fuel_win.py --keys` in that folder.
-- **Remove:** `py fuel_win.py --uninstall` in that folder. It removes the task, the keys and its files. It doesn't cancel the GitHub token: delete it on GitHub (Settings → Developer settings → Fine-grained tokens) if you no longer need it.
-- **If prices stop updating:** the app shows when diesel prices were last updated and hides them once they are more than 2 days old. `fuel.log` says what happened: exit 1 = the download from Fuel Finder failed (the failure is still reported in the published status, and the last prices stay); exit 2 = the upload to GitHub failed (nothing new was published, so the published status may still describe an earlier run).
+- **Remove:** `cd $env:LOCALAPPDATA; py HorseboxFuel\fuel_win.py --uninstall` (run it from outside the folder, so the folder itself can go too). It removes the task, the keys and its files. It doesn't cancel the GitHub token: delete it on GitHub (Settings → Developer settings → Fine-grained tokens) if you no longer need it.
+- **If prices stop updating:** the app shows when diesel prices were last updated and hides them once they are more than 2 days old. `fuel.log` says what happened: exit 1 = the download from Fuel Finder failed (the failure is still reported in the published status, and the last prices stay); exit 2 = an upload to GitHub failed. Usually nothing new was published, but if the log says *Prices were published, but the status upload failed*, the new prices are live and only the published status still describes an earlier run.
 
-**One computer at a time.** Use the Windows PC as the active one. Once it has published successfully, pause the Mac job so the two don't overwrite each other (each upload replaces the last one; the PC skips an upload when newer prices are already there, but that check is best effort, not a guarantee). The Mac job stays installed as a backup:
-- pause on the Mac: `launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/uk.horsebox.fuel.plist`
-- turn it back on (for example if the PC is replaced): `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/uk.horsebox.fuel.plist`
+**One computer at a time.** Use the Windows PC as the active one, and keep the Mac paused while the PC is in use (each upload replaces the last one; the PC skips an upload when newer prices are already there, but that check is best effort, not a guarantee, and the Mac job has no such check). Each switch is done by you:
+- **Switch to the PC:** first pause the Mac so it stays paused after restarts and sign-ins, in Terminal:
+  `launchctl disable gui/$(id -u)/uk.horsebox.fuel; launchctl bootout gui/$(id -u)/uk.horsebox.fuel`
+  Check after the next sign-in: `launchctl print-disabled gui/$(id -u) | grep uk.horsebox.fuel` must show `disabled` (or `=> true`), and `launchctl print gui/$(id -u)/uk.horsebox.fuel` must say it can't find the service. Then set up the PC as above and check `fuel.log` shows *Published*.
+- **Switch back to the Mac** (for example if the PC is replaced): first pause the PC, in PowerShell: `schtasks /Change /TN "Horsebox Nav fuel prices" /DISABLE`. Then on the Mac:
+  `launchctl enable gui/$(id -u)/uk.horsebox.fuel; launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/uk.horsebox.fuel.plist`
+  To use the PC again later: pause the Mac as above, then `schtasks /Change /TN "Horsebox Nav fuel prices" /ENABLE`.
 
 **Mac**
 - **Set up once:** run this in Terminal:

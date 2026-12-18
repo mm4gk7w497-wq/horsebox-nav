@@ -12,11 +12,13 @@ Endpoints, folder, encryption and Task Scheduler are fixed. There are no environ
 is set, the program stops before touching keys or the network. Tests replace parts only from inside the test harness.
 
 Commands (run from %LOCALAPPDATA%\\HorseboxFuel):
-  py fuel_win.py --install <commit>   fetch fuel_sync.py from that exact commit (checked against the SHA-256 below),
-                                      ask for the keys if none are saved, register the scheduled task, run once
+  py fuel_win.py.new --install <commit>
+                                      (README 7: the download is saved as fuel_win.py.new and checked first) fetch
+                                      fuel_sync.py from that commit (checked against the SHA-256 below), then replace
+                                      fuel_win.py, ask for the keys if none are saved, register the task, run once
   py fuel_win.py --keys               replace the saved keys
   py fuel_win.py --run                download and publish once (what the task runs)
-  py fuel_win.py --uninstall          remove the task, the keys and the files this tool made
+  py HorseboxFuel\\fuel_win.py --uninstall   (from %LOCALAPPDATA%) remove the task, the keys and the tool's files
 Exit codes: 0 published (or newer data already there), 1 download failed, 2 publish failed, 3 another run is busy,
 4 set-up problem.
 """
@@ -30,7 +32,7 @@ TASK = 'Horsebox Nav fuel prices'
 NAMES = ('client_id', 'client_secret', 'github_token')
 LABELS = ('Fuel Finder Client ID', 'Fuel Finder Client Secret', 'GitHub token')
 OK, DOWNLOAD_FAILED, PUBLISH_FAILED, BUSY, SETUP = 0, 1, 2, 3, 4
-OWN_FILES = ('fuel_sync.py', 'fuel_sync.py.tmp', 'keys.bin', 'keys.bin.tmp', 'fuel.log', 'fuel.log.old', 'task.xml', 'fuel_win.py')
+OWN_FILES = ('fuel_sync.py', 'fuel_sync.py.tmp', 'keys.bin', 'keys.bin.tmp', 'fuel.log', 'fuel.log.old', 'task.xml', 'fuel_win.py', 'fuel_win.py.new', 'fuel_win.py.tmp')
 API = 'https://api.github.com'
 RAW = 'https://raw.githubusercontent.com'
 TESTING = False                                      # set only by tests/fuel_win_harness.py, never by settings
@@ -71,10 +73,10 @@ class _Hidden(io.TextIOBase):
         self.buf += s
         while '\n' in self.buf:
             line, self.buf = self.buf.split('\n', 1)
-            if line.strip(): say('  ' + line[:300])
+            if line.strip(): say('  ' + hide(line)[:300])     # hide first, then shorten
         return len(s)
     def flush(self):
-        if self.buf.strip(): say('  ' + self.buf[:300])
+        if self.buf.strip(): say('  ' + hide(self.buf)[:300])
         self.buf = ''
 
 
@@ -222,7 +224,10 @@ def run_once():
         if newer(remote_json('fuel-status', 'status.json', tok), 'at', st['at']):
             say('A newer status is already published - status not replaced.')
         else:
-            publish('fuel-status', 'status.json', status, tok)
+            try: publish('fuel-status', 'status.json', status, tok)
+            except Stop as e:
+                if ok: raise Stop(PUBLISH_FAILED, 'Prices were published, but the status upload failed: ' + str(e))
+                raise
             say('Status published (' + ('prices updated' if ok else 'download failure reported') + ').')
         return OK if ok else DOWNLOAD_FAILED
     finally:
@@ -286,8 +291,9 @@ def in_install_dir():
 
 def install(ref):
     if not re.fullmatch(r'[0-9a-f]{40}', ref or ''): raise Stop(SETUP, 'Give the full 40-character commit, e.g. --install 0123abcd...')
-    if not in_install_dir(): raise Stop(SETUP, 'Run this from %LOCALAPPDATA%\\HorseboxFuel, where it was downloaded to')
-    with Lock():
+    if not in_install_dir(): raise Stop(SETUP, 'This file must be in %LOCALAPPDATA%\\HorseboxFuel (see README section 7)')
+    me = os.path.abspath(__file__)
+    with Lock():                                     # the scheduled task can't run while this installs or updates
         say('Fetching fuel_sync.py from commit', ref[:12], '...')
         try: data = urllib.request.urlopen(f'{RAW}/{REPO}/{ref}/tools/fuel_sync.py', timeout=60).read()
         except Exception as e: raise Stop(SETUP, f'Could not download fuel_sync.py ({type(e).__name__})')
@@ -295,6 +301,11 @@ def install(ref):
             raise Stop(SETUP, 'fuel_sync.py from that commit does not match the checked version - nothing installed')
         with open(p('fuel_sync.py.tmp'), 'wb') as f: f.write(data)
         os.replace(p('fuel_sync.py.tmp'), p('fuel_sync.py'))
+        if os.path.normcase(me) != os.path.normcase(p('fuel_win.py')):
+            # an update downloaded as fuel_win.py.new (already checked by its SHA-256): only now replace the program
+            # the task runs, in one step, while holding the lock; the old copy stays until this point
+            shutil.copyfile(me, p('fuel_win.py.tmp')); os.replace(p('fuel_win.py.tmp'), p('fuel_win.py')); os.remove(me)
+            say('Program updated to commit', ref[:12])
         if not os.path.exists(p('keys.bin')): ask_keys()
         else: say('Using the keys already saved (run --keys to replace them).')
         pyw, hidden = windowless_python()
@@ -309,7 +320,7 @@ def install(ref):
 
 
 def uninstall():
-    if not in_install_dir(): raise Stop(SETUP, 'Run this from %LOCALAPPDATA%\\HorseboxFuel - nothing removed')
+    if not in_install_dir(): raise Stop(SETUP, 'This file must be in %LOCALAPPDATA%\\HorseboxFuel - nothing removed')
     with Lock():                                     # stops here if an update is running: nothing removed
         st = task_state(TASK)
         if isinstance(st, tuple): raise Stop(SETUP, 'Could not check the scheduled task, so nothing was removed: ' + st[1])
@@ -330,10 +341,13 @@ def uninstall():
                 except OSError as e: problems.append(f'{n}: {e.strerror}')
     try: os.remove(p('run.lock'))
     except OSError: pass
-    left = os.listdir(DIR) if os.path.isdir(DIR) else []
-    if not left and os.path.isdir(DIR): os.rmdir(DIR)
     if problems: raise Stop(SETUP, 'Not everything was removed: ' + '; '.join(problems))
+    left = os.listdir(DIR) if os.path.isdir(DIR) else []
     if left: print('Removed this tool\'s files; other files in', DIR, 'were left:', ', '.join(left))
+    elif os.path.isdir(DIR):
+        if os.path.normcase(os.path.realpath(os.getcwd())).startswith(os.path.normcase(os.path.realpath(DIR))): os.chdir(os.path.dirname(DIR))
+        try: os.rmdir(DIR)
+        except OSError: print('All files removed. The empty folder', DIR, 'is still open in a window (for example PowerShell): leave it with "cd .." and delete it, or just leave it.')
     print('Removed. Your GitHub token still works until you delete it on GitHub (Settings > Developer settings > Fine-grained tokens).')
     return OK
 
@@ -348,7 +362,7 @@ def main(argv):
             if not os.environ.get('LOCALAPPDATA'): raise Stop(SETUP, 'LOCALAPPDATA is not set')
         if cmd == '--install': return install(argv[2] if len(argv) > 2 else '')
         if cmd == '--keys':
-            if not in_install_dir(): raise Stop(SETUP, 'Run this from %LOCALAPPDATA%\\HorseboxFuel')
+            if not in_install_dir(): raise Stop(SETUP, 'This file must be in %LOCALAPPDATA%\\HorseboxFuel')
             with Lock(): ask_keys(); return OK
         if cmd == '--uninstall': return uninstall()
         if cmd == '--run':
