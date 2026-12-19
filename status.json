@@ -1,0 +1,14 @@
+{
+ "at": "2026-12-19T12:06:03.129236Z",
+ "from": "windows",
+ "ok": true,
+ "error": "",
+ "log": [
+  "token ok",
+  "8175 forecourts, 8168 price records",
+  "sample site: {\"node_id\": \"4882e3fee979cfefa29a8777ce57ca0ecea27b4f12ba7fb538ed0855d6b0af1c\", \"public_phone_number\": \"+448003234040\", \"trading_name\": \"PONTYPOOL SUPERSTORE - PETROL FILLING STATION\", \"is_same_trading_and_brand_name\": false, \"brand_name\": \"TESCO\", \"temporary_closure\": false, \"permanent_closure\": false, \"permanent_closure_date\": null, \"is_motorway_service_station\": false, \"is_supermarket_service_station\": true, \"location\": {\"address_line_1\": \"LOWER BRIDGE STREET\", \"address_line_2\": \"\", \"city\": \"",
+  "sample site keys: ['amenities', 'brand_name', 'fuel_types', 'is_motorway_service_station', 'is_same_trading_and_brand_name', 'is_supermarket_service_station', 'location', 'node_id', 'opening_times', 'permanent_closure', 'permanent_closure_date', 'public_phone_number', 'temporary_closure', 'trading_name']",
+  "sample price: {\"node_id\": \"d0fe89edd4d481e8a269c02a9f1de6ec1ba94276f9116e0a1f8dd807dc67cf67\", \"public_phone_number\": \"+441206393324\", \"trading_name\": \"Lawford Service Station Limited\", \"fuel_prices\": [{\"fuel_type\": \"E5\", \"price\": 166.9, \"price_last_updated\": \"2026-12-11T12:55:03.000Z\", \"price_change_effective_timestamp\": \"2026-12-11T12:55:03.000Z\"}, {\"fuel_type\": \"E10\", \"price\": 146.9, \"price_last_updated\": \"20",
+  "922 South West forecourts with diesel prices"
+ ]
+}
