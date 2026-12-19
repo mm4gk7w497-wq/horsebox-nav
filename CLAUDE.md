@@ -105,3 +105,9 @@ All assistants must read and follow docs/AI-COLLABORATION.md and AGENTS.md in ad
 All existing routing safety, vehicle restriction, offline navigation, iPhone compatibility, testing, security and privacy requirements remain in force.
 
 If instructions conflict or authorisation is unclear, stop and ask the project owner.
+
+## Protocolo de trabajo obligatorio
+
+El siguiente manifiesto es obligatorio y permanente en este proyecto. Complementa, sin sustituir, las reglas anteriores de seguridad, autorización y colaboración.
+
+@MANIFIESTO-EFICIENCIA.md
