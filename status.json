@@ -1,0 +1,14 @@
+{
+ "at": "2026-12-26T22:06:24.174825Z",
+ "from": "windows",
+ "ok": true,
+ "error": "",
+ "log": [
+  "token ok",
+  "8177 forecourts, 8170 price records",
+  "sample site: {\"node_id\": \"4882e3fee979cfefa29a8777ce57ca0ecea27b4f12ba7fb538ed0855d6b0af1c\", \"public_phone_number\": \"+448003234040\", \"trading_name\": \"PONTYPOOL SUPERSTORE - PETROL FILLING STATION\", \"is_same_trading_and_brand_name\": false, \"brand_name\": \"TESCO\", \"temporary_closure\": false, \"permanent_closure\": false, \"permanent_closure_date\": null, \"is_motorway_service_station\": false, \"is_supermarket_service_station\": true, \"location\": {\"address_line_1\": \"LOWER BRIDGE STREET\", \"address_line_2\": \"\", \"city\": \"",
+  "sample site keys: ['amenities', 'brand_name', 'fuel_types', 'is_motorway_service_station', 'is_same_trading_and_brand_name', 'is_supermarket_service_station', 'location', 'node_id', 'opening_times', 'permanent_closure', 'permanent_closure_date', 'public_phone_number', 'temporary_closure', 'trading_name']",
+  "sample price: {\"node_id\": \"999514ad5d1336101686e9299dc2b6e29ff02ab8fb471de46540286c2ded5d4a\", \"public_phone_number\": \"+441482508912\", \"trading_name\": \"Triangle Junction\", \"fuel_prices\": [{\"fuel_type\": \"E5\", \"price\": 170.9, \"price_last_updated\": \"2026-12-26T22:01:57.000Z\", \"price_change_effective_timestamp\": \"2026-12-26T22:00:12.000Z\"}, {\"fuel_type\": \"E10\", \"price\": 150.9, \"price_last_updated\": \"2026-12-26T22:01",
+  "923 South West forecourts with diesel prices"
+ ]
+}
