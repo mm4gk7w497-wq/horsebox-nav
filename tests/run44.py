@@ -68,6 +68,8 @@ async def main():
         # 2 classification
         r=await pg.evaluate("[['M5'],['A38(M)'],['A30'],['E05','A30'],['B3180'],['E05'],['C123'],[]].map(a=>roadLetter({routeNumbers:a.map(v=>({value:v}))}))")
         chk('2 M, A(M), A, B and none',r==['M','M','A','A','B','','',''],r)
+        s=await pg.evaluate("[[5,'none'],[0,'x']].map(([d])=>letterTxt({letters:[{from:0,to:1,k:''}],cum:[0,d],scale:1}))")
+        chk('2 a very short unlettered bit is not called none',s==['No letter 10 yd','No letter: none'],s)
         # 3 saved route keeps the summary after a reload
         await pg.evaluate("()=>{const p=JSON.parse(JSON.stringify(S.plan));clearPlan();S.plan=p;restorePlan()}"); await pg.click('#useSaved'); await pg.wait_for_timeout(700)
         chk('3 saved route still shows it','B road' in await pg.inner_text('#routes'))

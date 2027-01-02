@@ -897,7 +897,7 @@ function parseRoute(r){
 }
 function letterTxt(r){if(!r.letters)return'';const m={M:0,A:0,B:0,'':0};
   r.letters.forEach(x=>{m[x.k]+=Math.max(0,r.cum[Math.min(x.to,r.cum.length-1)]-r.cum[Math.min(x.from,r.cum.length-1)])*r.scale;});
-  return[['M','Motorway'],['A','A road'],['B','B road']].filter(k=>m[k[0]]>=10).map(k=>k[1]+' '+fmtDist(m[k[0]])).concat(m['']>=10?'No letter '+fmtDist(m['']):'No letter: none').join(' · ');}
+  return[['M','Motorway'],['A','A road'],['B','B road']].filter(k=>m[k[0]]>=10).map(k=>k[1]+' '+fmtDist(m[k[0]])).concat(m['']>0?'No letter '+fmtDist(m['']):'No letter: none').join(' · ');}
 /* Comfort for horses: fewer turns, roundabouts, slow-downs and sharp bends = less braking, cornering and stopping. */
 function comfortOf(r){
   const C=r.coords,cum=r.cum,acts=r.actions;let turns=0,rbs=0,lastRb=-1e9;
