@@ -868,8 +868,11 @@ function spanMarks(sec,pl,want){const sp=sec.spans||[],ns=sec.notices||[],out=[]
       const i=atEnd?b:Math.round((a+b)/2),p=pl[i],label=restrLabel(ns[k]);
       if(!out.some(o=>o.label===label&&hav(o.p,p)<60))out.push({i,p,label});}}
   return out;}
+/* Road letters (M / A / B / none) from HERE's route numbers. The letter shows importance, not width. */
+function roadLetter(sp){const ns=(sp.routeNumbers||[]).map(x=>String(x&&x.value||'').toUpperCase().replace(/\s/g,''));
+  if(ns.some(n=>/^M\d/.test(n)||/^A\d+\(M\)/.test(n)))return'M';if(ns.some(n=>/^A\d/.test(n)))return'A';if(ns.some(n=>/^B\d/.test(n)))return'B';return'';}
 function parseRoute(r){
-  let coords=[],actions=[],spans=[],notices=[],dur=0,len=0,incs=[],viol=[];
+  let coords=[],actions=[],spans=[],notices=[],dur=0,len=0,incs=[],viol=[],letters=[];
   for(const sec of r.sections){
     const pts=fpDecode(sec.polyline),off=coords.length?coords.length-1:0;
     coords=coords.length?coords.concat(pts.slice(1)):pts;
@@ -878,6 +881,8 @@ function parseRoute(r){
     si.forEach((x,k)=>incs.push(normInc(x,firstOff[k])));
     for(const a of(sec.actions||[]))actions.push(Object.assign({},a,{offset:(a.offset||0)+off}));
     for(const s of(sec.spans||[]))spans.push(Object.assign({},s,{offset:(s.offset||0)+off}));
+    // a section without spans from its first point has no road data: show nothing rather than guess
+    const ss=sec.spans||[];if(letters&&ss.length&&!(ss[0].offset>0))ss.forEach((s,i)=>letters.push({from:(s.offset||0)+off,to:(i+1<ss.length?ss[i+1].offset||0:pts.length-1)+off,k:roadLetter(s)}));else letters=null;
     for(const n of(sec.notices||[]))notices.push(n);
     // where HERE says a lorry restriction is broken (spans=notices), so it can be shown on the map
     spanMarks(sec,pts,n=>n.severity==='critical').forEach(x=>viol.push({offset:x.i+off,label:x.label}));
@@ -888,8 +893,11 @@ function parseRoute(r){
   actions.forEach(a=>{a.at=cum[Math.min(a.offset,cum.length-1)];a.said={};});
   incs.forEach(x=>{x.at=x.offset!=null?cum[Math.min(x.offset,cum.length-1)]:null;});
   viol.forEach(v=>{v.p=coords[Math.max(0,Math.min(v.offset,coords.length-1))];});
-  const out={coords,cum,total:cum[cum.length-1],len,dur,actions,spans,notices,scale,incidents:incs,viol};out.comfort=comfortOf(out);return out;
+  const out={coords,cum,total:cum[cum.length-1],len,dur,actions,spans,notices,scale,incidents:incs,viol,letters};out.comfort=comfortOf(out);return out;
 }
+function letterTxt(r){if(!r.letters)return'';const m={M:0,A:0,B:0,'':0};
+  r.letters.forEach(x=>{m[x.k]+=Math.max(0,r.cum[Math.min(x.to,r.cum.length-1)]-r.cum[Math.min(x.from,r.cum.length-1)])*r.scale;});
+  return[['M','Motorway'],['A','A road'],['B','B road']].filter(k=>m[k[0]]>=10).map(k=>k[1]+' '+fmtDist(m[k[0]])).concat(m['']>0?'No letter '+fmtDist(m['']):'No letter: none').join(' · ');}
 /* Comfort for horses: fewer turns, roundabouts, slow-downs and sharp bends = less braking, cornering and stopping. */
 function comfortOf(r){
   const C=r.coords,cum=r.cum,acts=r.actions;let turns=0,rbs=0,lastRb=-1e9;
@@ -1180,6 +1188,7 @@ function drawRoutes(noFit){syncPin();
   const s=routes[selIdx];
   pLayers.push(L.polyline(s.coords,{color:'#1B1F27',weight:11,opacity:.85,noClip:true,interactive:false}).addTo(pmap));
   pLayers.push(L.polyline(s.coords,{color:'#FFB020',weight:7,noClip:true,interactive:false}).addTo(pmap));
+  (s.letters||[]).forEach(x=>{if(!x.k&&x.to>x.from)pLayers.push(L.polyline(s.coords.slice(x.from,x.to+1),{color:'#FF4FA3',weight:7,noClip:true,interactive:false,className:'noLetter'}).addTo(pmap));});
   pLayers.push(L.marker(s.coords[0],{icon:L.divIcon({className:'',html:'<div class="pin pinA">A</div>',iconSize:[30,30],iconAnchor:[15,15]}),title:'Start'}).addTo(pmap));
   pLayers.push(L.marker(s.coords[s.coords.length-1],{icon:L.divIcon({className:'',html:'<div class="pin pinB">B</div>',iconSize:[30,30],iconAnchor:[15,15]}),title:'Destination'}).addTo(pmap));
   pmap.invalidateSize();if(!noFit){fitRoute(s);setTimeout(()=>{if(routes[selIdx]===s)fitRoute(s);},80);}
@@ -1201,7 +1210,8 @@ function drawRoutes(noFit){syncPin();
     return '<span class="mut">'+(routes.dep?'leave '+fmtClock(base)+' · ':'')+'arrive '+fmtClock(new Date(base.getTime()+r.dur*1000))+'</span>';};
   let h=(routes.usualMsg?'<div class="card small" style="margin-bottom:10px;border-color:#C99A3A;color:var(--warn)">'+esc(routes.usualMsg)+'</div>':'')+(routes.late?'<div class="card small" style="margin-bottom:10px;border-color:#8a3b1e;color:#FFD2BC">To arrive by '+fmtClock(routes.arriveBy)+' you would already need to have left. If you go now, you arrive about '+fmtClock(new Date(Date.now()+routes[0].dur*1000))+'.</div>':'')+routes.map((r,i)=>{if(!showOthers&&i!==selIdx)return'';const crit=r.notices.some(n=>n.severity==='critical');
     return'<button class="rt'+(i===selIdx?' sel':'')+'" data-i="'+i+'"><div class="row"><span class="small" style="font-weight:700;letter-spacing:1px;color:'+(crit?'var(--bad)':'var(--acc)')+'">'+(crit?(r.mine?'YOUR WAY · RESTRICTION · TEST DRIVE ONLY':'RESTRICTION · TEST DRIVE ONLY'):r.mine?(planVia.length?'YOUR WAY · VIA '+planVia.length+(planVia.length>1?' POINTS':' POINT'):'YOUR WAY'):r.usual?'YOUR USUAL ROUTE':(r.rec||(i===0&&!routes.some(x=>x.rec)))?'★ RECOMMENDED':'OTHER ROUTE'+(r.fastest?' · FASTEST':r.shortest?' · SHORTEST':''))+'</span><span class="small mut">'+fmtDist(r.len)+'</span></div>'
-    +'<div class="row" style="justify-content:flex-start;gap:8px;align-items:baseline;margin-top:4px"><span class="big">'+fmtDur(r.dur)+'</span>'+timeLine(r)+'</div>'+(r.comfort?'<div class="small" style="color:var(--sub);margin-top:4px">'+comfortBadge(r.comfort)+(i===0&&r.smooth?'<b style="color:var(--ok)">'+(r.extraMin>0?'+'+r.extraMin+' min for a smoother ride':r.fastest?'Smoothest and fastest':'Smoothest')+'</b> · ':'')+esc(comfortTxt(r.comfort))+'</div>':'')+'<div class="chips">'+noticeChips(r)+'</div></button>';}).join('')+(routes.length>1?'<button class="othersBtn" id="othersBtn">'+(showOthers?'Hide other routes':'Show '+(routes.length-1)+' other route'+(routes.length>2?'s':''))+'</button>':'');
+    +'<div class="row" style="justify-content:flex-start;gap:8px;align-items:baseline;margin-top:4px"><span class="big">'+fmtDur(r.dur)+'</span>'+timeLine(r)+'</div>'+(r.comfort?'<div class="small" style="color:var(--sub);margin-top:4px">'+comfortBadge(r.comfort)+(i===0&&r.smooth?'<b style="color:var(--ok)">'+(r.extraMin>0?'+'+r.extraMin+' min for a smoother ride':r.fastest?'Smoothest and fastest':'Smoothest')+'</b> · ':'')+esc(comfortTxt(r.comfort))+'</div>':'')+(r.letters?'<div class="small rdl" style="margin-top:4px">'+esc(letterTxt(r))+'</div>':'')+'<div class="chips">'+noticeChips(r)+'</div></button>';}).join('')+(routes.length>1?'<button class="othersBtn" id="othersBtn">'+(showOthers?'Hide other routes':'Show '+(routes.length-1)+' other route'+(routes.length>2?'s':''))+'</button>':'');
+  if(s.letters)h+='<div class="small mut rdKey" style="margin:0 2px 10px">Pink on the map: road with no M, A or B number. The letter shows how important a road is, not how wide it is.</div>';
   if(!s.critical&&(routes.avoidPts||[]).length){const near=routes.avoidPts.filter(v=>{for(let i=0;i<s.coords.length-1;i++)if(projSeg(v.p,s.coords[i],s.coords[i+1]).d<40)return true;return false;});
     if(near.length)h+='<div class="card small" style="margin-bottom:10px;border-color:#C99A3A;color:var(--warn)">HERE\'s data differs: the car-route check reports '+esc(near.map(v=>v.label).join(', '))+' close to this route, but the lorry-route check found no restriction. One of them may be wrong. Follow road signs.</div>';}
   if(carSum){const d=Math.round((s.dur-carSum.d)/60);h+='<div class="card small" style="margin-bottom:10px"><div class="row"><b style="color:var(--sub)">Car route · '+fmtDur(carSum.d)+'</b><span style="color:#FF8F66;font-weight:700;font-size:12px">'+(routes.avoids&&routes.avoids.length?'NOT SAFE FOR YOUR LORRY':'NOT CHECKED FOR LORRIES')+'</span></div><div class="mut" style="margin-top:4px">'+(routes.avoids&&routes.avoids.length?'HERE reports on the car route: '+esc(routes.avoids.join(' · '))+' (approximate place: white tag on the map). ':'')+(d>1?'This route is '+d+' min longer than the car route.':'This route takes about the same time as the car route.')+'</div></div>';}
