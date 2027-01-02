@@ -14,7 +14,7 @@ async def main():
             return await r.fallback()
         await pg.route('**/router.hereapi.com/**',h)
         await plan(pg)
-        chk('remember button',await pg.is_visible('#remBtn') and 'Bicton' in await pg.inner_text('#remBtn'),await pg.inner_text('#remBtn'))
+        chk('remember button',await pg.is_visible('#remBtn') and (await pg.inner_text('#remBtn')).strip()=='Save route',await pg.inner_text('#remBtn'))
         await pg.click('#remBtn'); await pg.wait_for_timeout(200)
         v=await pg.evaluate("S.venues.map(v=>({n:v.name,r:v.route}))"); print('  ',v)
         chk('venue + route saved',len(v)==1 and len(v[0]['r']['via'])>=1)
@@ -43,6 +43,7 @@ async def main():
         chk('errors',not errs,errs); await ctx.close()
         ctx,pg,errs=await mk(b,land=True); await plan(pg) if False else None
         await pg.fill('#toIn','Bicton'); await pg.wait_for_selector('#toSug button'); await pg.click('#toSug button'); await pg.click('#routeBtn'); await pg.wait_for_selector('#sbSave')
+        chk('landscape shows one save button',await pg.is_visible('#sbSave') and not await pg.is_visible('#remBtn'))
         await pg.click('#sbSave'); await pg.wait_for_timeout(200)
         chk('landscape save route',await pg.evaluate("S.venues.length===1&&!!S.venues[0].route") and 'Forget' in await pg.inner_text('#sbSave'))
         await pg.screenshot(path='v5_land.png'); chk('land errors',not errs,errs); await ctx.close()

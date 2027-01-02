@@ -76,6 +76,8 @@ input:focus{outline:2px solid var(--acc);outline-offset:0}
 .sb-acts .go{margin-left:auto;background:var(--acc);color:#0E1116;font-weight:800;border:none;padding:0 14px;font-size:14px}
 /* ---------- landscape ---------- */
 html.land .landonly{display:revert!important}
+/* landscape already has Save route in the bar over the map: no second button */
+html.land #remBtn{display:none!important}
 html.land #tripCard{display:block!important}
 html.land #truckCard{display:flex!important}
 html.land .app{flex-direction:row}
@@ -271,7 +273,7 @@ textarea{background:var(--in);border:1px solid var(--line);border-radius:10px;pa
   <div id="readyBox" class="card" style="display:none;margin-top:10px"></div>
   <button class="btn" id="startBtn" style="display:none">Start drive</button>
   <button class="btn sec" id="simBtn" style="display:none;margin-top:10px">Test drive (simulated)</button>
-  <button class="btn sec" id="remBtn" style="display:none;margin-top:10px">Remember this route</button>
+  <button class="btn sec" id="remBtn" style="display:none;margin-top:10px">Save route</button>
   <button class="btn sec" id="favBtn" style="display:none;margin-top:10px">Save destination as a venue</button>
   <div id="offBox" class="card" style="display:none;margin-top:10px"></div>
   <button class="btn sec" id="clearBtn" style="display:none;margin-top:10px;color:var(--badt)">Clear route</button>
@@ -1224,8 +1226,8 @@ function drawRoutes(noFit){syncPin();
   $('routes').querySelectorAll('.rt').forEach(b=>b.onclick=()=>{selIdx=+b.dataset.i;drawRoutes();});
   if($('othersBtn'))$('othersBtn').onclick=()=>{showOthers=!showOthers;drawRoutes(true);};
   $('startBtn').style.display=$('simBtn').style.display=$('clearBtn').style.display='flex';
-  {const rb=$('remBtn'),v=venueOf(routes.to);rb.style.display=(routes.to.name==='Home'||s.critical)?'none':'flex';
-    rb.textContent=s.usual?'Forget my usual route':v&&v.route?'Use this as my usual route instead':'Remember this route for '+routes.to.name;}
+  {const rb=$('remBtn');rb.style.display=(routes.to.name==='Home'||s.critical)?'none':'flex';
+    rb.textContent=s.usual?'Forget route':'Save route';}
   $('favBtn').style.display=(routes.to.venueId||S.venues.some(v=>v.name===routes.to.name)||routes.to.name==='Home')?'none':'flex';
 }
 
@@ -1792,10 +1794,10 @@ function renderSum(){
   const status=r.critical?'<span style="color:var(--bad);font-weight:700">Restriction for your lorry · test drive only</span>'
     :'<span style="color:var(--ok);font-weight:700">✓ Lorry route</span>'+(routes.avoids&&routes.avoids.length?' <span class="small" style="color:var(--sub)">· HERE reports on the car route: '+esc(routes.avoids.join(' · '))+'</span>':' <span class="small mut">· checked for your lorry</span>');
   b.innerHTML='<div class="row" style="justify-content:flex-start;gap:14px;flex-wrap:wrap"><span><b style="font-size:19px;color:var(--ok)">'+fmtDur(r.dur)+'</b> <span style="color:var(--sub)">'+fmtDist(r.len)+'</span></span><span style="flex:1;min-width:180px">'+status+'</span></div>'
-    +'<div class="sb-acts"><button id="sbDet">Turns</button><button id="sbHz">Hazards ('+hz.length+')</button><button id="sbSave">'+(r.usual?'Forget route':'Save route')+'</button><button class="go" id="sbGo"'+(why?' style="opacity:.55"':'')+'>'+(why?(r.critical?'Can\'t drive':'Plan again'):'Start drive')+'</button></div>';
+    +'<div class="sb-acts"><button id="sbDet">Turns</button><button id="sbHz">Hazards ('+hz.length+')</button>'+(routes.to.name==='Home'||r.critical?'':'<button id="sbSave">'+(r.usual?'Forget route':'Save route')+'</button>')+'<button class="go" id="sbGo"'+(why?' style="opacity:.55"':'')+'>'+(why?(r.critical?'Can\'t drive':'Plan again'):'Start drive')+'</button></div>';
   $('sbDet').onclick=()=>openList('Route details',r.actions.map((a,i)=>{const nx=r.actions[i+1];return '<div class="row" style="border-bottom:1px solid var(--line2);padding:10px 0;align-items:flex-start;gap:12px"><span>'+esc(shortIns(a))+'</span><span class="small mut" style="white-space:nowrap">'+(nx?fmtDist((nx.at-a.at)*r.scale):'')+'</span></div>';}).join(''));
   $('sbHz').onclick=()=>openList('Hazards on this route',hz.length?hz.map(h=>'<div style="border-bottom:1px solid var(--line2);padding:10px 0"><b style="color:'+(h.bad?'var(--bad)':'var(--warn)')+'">'+esc(h.t)+'</b><div class="small mut" style="margin-top:2px;line-height:1.4">'+esc(h.d)+'</div></div>').join('')+(routes.avoids&&routes.avoids.length?'<div class="small mut" style="margin-top:10px">The car route has: '+esc(routes.avoids.join(' · '))+'. This lorry route goes another way.</div>':''):'<div class="mut">Nothing reported on this route right now. Always follow road signs.</div>');
-  $('sbSave').onclick=()=>$('remBtn').onclick();
+  if($('sbSave'))$('sbSave').onclick=()=>$('remBtn').onclick();
   $('sbGo').onclick=()=>startDrive(false);
 }
 function openList(title,html){$('lstTitle').textContent=title;$('lstBody').innerHTML=html;$('listSheet').style.display='flex';}
