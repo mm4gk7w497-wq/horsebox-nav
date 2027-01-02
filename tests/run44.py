@@ -65,6 +65,8 @@ async def main():
         chk('1 key says letter is not width','not how wide' in t and 'safe' not in line.lower(),t[-300:])
         chk('1 only the unnumbered stretch is pink',await pg.evaluate(PINK)==1 and await pg.evaluate("routes[0].letters.filter(x=>!x.k).length")==1)
         await pg.screenshot(path='roads.png'); await pg.set_viewport_size({'width':1024,'height':768}); await pg.wait_for_timeout(600); await pg.screenshot(path='roads_ipad.png')
+        u=await pg.evaluate("['#pmap','#pmap .leaflet-control-attribution','#dmap'].map(q=>getComputedStyle(document.querySelector(q)).userSelect)")
+        chk('1 map text cannot be selected by a long press',u==['none','none','none'],u)
         # 2 classification
         r=await pg.evaluate("[['M5'],['A38(M)'],['A30'],['E05','A30'],['B3180'],['E05'],['C123'],[]].map(a=>roadLetter({routeNumbers:a.map(v=>({value:v}))}))")
         chk('2 M, A(M), A, B and none',r==['M','M','A','A','B','','',''],r)
